@@ -31,6 +31,7 @@ Yeni etiket varsa ana projeyi ayrı bir klasöre klonla, `CHANGELOG.md` dosyası
    - Verisi olan eski sürümden `guncelle`, sonra eski commit'e dönüp `geri-yukle`.
    - `demo`, ardından `python3 deneme.py https://ALAN_ADI PAROLA`.
    - İzin listesinde olmayan bir adresin 403 aldığı.
+   - 80/443 Nginx Proxy Manager'dayken `kur`: panel onun arkasında açılıyor, izin listesi ziyaretçinin gerçek adresine göre çalışıyor.
 4. Commit'le ve yükle. Kullananlar `sudo git pull` ve `sudo ./gib.sh guncelle` ile geçer.
 
 ## Denerken
@@ -39,4 +40,7 @@ Yeni etiket varsa ana projeyi ayrı bir klasöre klonla, `CHANGELOG.md` dosyası
 - Panel, `curl` gibi araçların `User-Agent` bilgisine de 403 verir.
 - `1234567890` deneme firmasının vergi numarasıdır. Gerçek kipte bu numarayla açılan firmaya giriş yapılamaz.
 - Gerçek alan adı yoksa `.env` içinde `TLS_AYARI="tls internal"` kullan.
+- Nginx Proxy Manager (`jc21/nginx-proxy-manager`) arkasında sahte `X-Real-IP` başlığını Cloudflare aralığından (ör. 104.16.0.0/13) ve yerel ağdan gelen istekle de dene. README'deki `set_real_ip_from` satırı bunun içindir. IPv6 olmayan ortamda NPM `DISABLE_IPV6=true` ister.
+- Yavaş diski `blkio_config` ile (60 IOPS, 6 MB/sn), soğuk önbelleği `echo 3 > /proc/sys/vm/drop_caches` ile taklit et. SQL Server'ın ilk açılışı dakikalar sürer; zaman sınırlarını kısaltma.
+- SQL Server'ın ilk açılışını `docker kill` ile yarıda kesip yeniden başlat: `docker/db-baslat.sh` baştan başlamalı, sunucu ve veritabanı `Turkish_CI_AS` olmalı.
 - Claude Code'un bulut oturumunda `dockerd` elle başlatılır ve derleme bir ağ vekilinden geçer. Vekil ayarını ve sertifikası eklenmiş `dotnet/sdk`, `dotnet/aspnet` imajlarını depo dışındaki bir compose dosyasıyla ver (`COMPOSE_FILE=compose.yaml:/yol/ek.yaml`; `build.args`, `build.network: host`, `build.additional_contexts`).

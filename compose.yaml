@@ -11,9 +11,7 @@ services:
   db:
     <<: *ortak
     image: mcr.microsoft.com/mssql/server:${MSSQL_SURUM:-2022-latest}
-    # Parola "docker inspect" çıktısında görünmesin diye dosyadan okunur. İmajın kendi başlatma
-    # betiği kullanılmaz: durdurma sinyalini SQL Server'a iletmiyor, veritabanı zorla öldürülüyor.
-    entrypoint: ["/bin/bash", "-c", "export MSSQL_SA_PASSWORD=$$(cat /run/secrets/sa_parola); exec /opt/mssql/bin/sqlservr"]
+    entrypoint: ["/bin/bash", "/usr/local/bin/db-baslat"]
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Express
@@ -24,13 +22,16 @@ services:
     volumes:
       - sql:/var/opt/mssql
       - ./docker/mssql.conf:/var/opt/mssql/mssql.conf:ro
+      - ./docker/db-baslat.sh:/usr/local/bin/db-baslat:ro
+      - ./docker/db-saglik.sh:/usr/local/bin/db-saglik:ro
     networks: [ic]
     stop_grace_period: 60s
     healthcheck:
-      test: ["CMD-SHELL", "SQLCMDPASSWORD=$$(cat /run/secrets/sa_parola) /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -l 5 -b -o /dev/null -Q 'SELECT 1'"]
+      test: ["CMD", "bash", "/usr/local/bin/db-saglik"]
       interval: 10s
       timeout: 10s
-      start_period: 120s
+      # Yoğun bir HDD'de yalnız açılış 4 dakikayı geçebiliyor.
+      start_period: 900s
       retries: 12
 
   dbkur:

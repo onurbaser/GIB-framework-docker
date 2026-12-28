@@ -56,7 +56,8 @@ COPY --from=semalar /sema/Gib/ /app/DAL/Gib/
 COPY --from=derleme /cikti/ /app/
 COPY --chmod=755 docker/app-baslat.sh /usr/local/bin/app-baslat
 COPY --chmod=755 docker/ip-ekle.sh /usr/local/bin/ip-ekle
-ENV HOME=/tmp
+COPY --chmod=755 docker/chrome-pdf.sh /usr/local/bin/chrome-pdf
+ENV HOME=/tmp GIB_PDF_BROWSER_PATH=/usr/local/bin/chrome-pdf
 USER $APP_UID
 WORKDIR /data
 ENTRYPOINT ["app-baslat"]

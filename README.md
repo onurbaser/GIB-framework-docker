@@ -16,7 +16,7 @@ Projeyi beğendiyseniz yıldızınızı ve desteğinizi [ana depoya](https://git
 - x86-64 Linux sunucu, Docker Engine ve Compose 2.24 veya yenisi. Docker Desktop ve rootless Docker desteklenmez.
 - 4 GB bellek, 20 GB boş disk.
 - Sunucuyu gösteren bir alan adı. Yalnız A kaydı olsun; AAAA (IPv6) kaydı ve Cloudflare proxy'si (turuncu bulut) olmasın.
-- İnternetten erişilebilen 80 ve 443 portları.
+- İnternetten erişilebilen 80 ve 443 portları. Bu portlar Nginx Proxy Manager gibi başka bir web sunucusundaysa panel [onun arkasında çalışır](#sunucuda-başka-web-sunucusu-varsa).
 
 ## Kurulum
 
@@ -26,13 +26,43 @@ cd /opt/GIB-framework-docker
 sudo ./gib.sh kur
 ```
 
-Betik panelin alan adını ve panele girecek IP adresini sorar, imajları derler (ilk seferde 5-15 dakika), sonunda adresi ve **kurulum anahtarını** yazar. Adresi tarayıcıda açıp formu doldurun: firma, platform yöneticisi, firma sahibi. Form bir kez çalışır, sonra kapanır.
+Betik panelin alan adını ve panele girecek IP adresini sorar, imajları derler (ilk seferde 5-15 dakika), sonunda adresi ve **kurulum anahtarını** yazar. Yavaş diskte SQL Server'ın ilk açılışı da birkaç dakika sürer. Adresi tarayıcıda açıp formu doldurun: firma, platform yöneticisi, firma sahibi. Form bir kez çalışır, sonra kapanır.
 
 Önce yalnız bakmak isterseniz `sudo ./gib.sh demo` örnek firma ve sahte imzayla ayrı bir deneme kurulumu açar, `sudo ./gib.sh demo-sil` onu tümüyle siler.
 
 Kurulum Microsoft SQL Server Express'i indirir ve lisans koşullarını sizin adınıza kabul eder (`ACCEPT_EULA`).
 
 GIB Framework varsayılan ayarıyla GİB'e belge göndermez (`Providers:PortalOnly`). Bu depo o ayara dokunmaz.
+
+## Sunucuda başka web sunucusu varsa
+
+80 veya 443 portu doluysa `kur` ve `demo` bunu görür: Caddy'yi açmaz, paneli internete kapalı bir iç adreste başlatır ve adresi yazar, örneğin `http://172.17.0.1:14080`. Siz de web sunucunuzda alan adını bu adrese yönlendirirsiniz.
+
+**Nginx Proxy Manager** için **Hosts > Proxy Hosts > Add Proxy Host**:
+
+| Sekme | Alan | Değer |
+|---|---|---|
+| Details | Domain Names | panelin alan adı |
+| | Scheme, Forward Hostname / IP, Forward Port | `http`, `172.17.0.1`, `14080` |
+| | Cache Assets, Block Common Exploits | kapalı |
+| SSL | SSL Certificate | *Request a new Certificate* |
+| | Force SSL, HTTP/2 Support | açık |
+| ⚙ (eski sürümlerde Advanced) | Custom Nginx Configuration | `set_real_ip_from 127.0.0.1;` |
+
+Son satırı atlamayın. Nginx Proxy Manager, yerel ağdan veya Cloudflare adreslerinden gelen isteğin kendi IP'sini bildirmesine izin verir. Bu satır olmadan o yoldan gelen biri kendini izinli adres gibi gösterebilir.
+
+**Başka bir web sunucusu** ziyaretçinin adresini `X-Forwarded-For`, protokolü `X-Forwarded-Proto` başlığıyla iletmelidir. Sunucu ayrı bir makinedeyse `.env` içindeki `VEKIL_ADRESI` bu makinenin yerel IP'si olmalı, `uygulama.env` dosyasında da `ReverseProxy__KnownProxies__0=WEB-SUNUCUSUNUN-IP'si` bulunmalıdır.
+
+Bu düzende izin listesi ziyaretçinin adresini web sunucusundan öğrenir. Aynı sunucudaki başka bir konteyner ele geçirilirse kendini izinli adres gibi gösterebilir; panele girmek için yine parola gerekir.
+
+Kurulu bir paneli sonradan bu düzene geçirmek için `.env` dosyasına şu iki satırı ekleyip `sudo ./gib.sh kur` çalıştırın. Geri dönmek için satırları silip aynı komutu çalıştırın.
+
+```
+COMPOSE_FILE=compose.yaml:compose.vekil.yaml
+VEKIL_ADRESI=172.17.0.1:14080
+```
+
+Web sunucusunun arkasına koymak yerine bu kuruluma ayrı bir IP verebilirsiniz: `.env.example` dosyasını `.env` adıyla kopyalayın, `DINLEME_IP` satırını doldurun, sonra `kur` çalıştırın.
 
 ## Panele kimler girebilir
 
@@ -44,8 +74,7 @@ sudo ./gib.sh ip-ekle 85.1.2.3
 
 - Liste panelde **Ayarlar > Güvenlik > IP Erişimi** sayfasından da yönetilir. Orada kendinizi dışarıda bırakırsanız yukarıdaki komut sizi geri alır.
 - Webhook gönderen sitelerin (e-ticaret, pazaryeri) IP'leri de listede olmalıdır.
-- Önüne Cloudflare proxy'si, nginx veya başka bir vekil sunucu koymayın. Ziyaretçinin gerçek adresi kaybolur ve panel herkese 403 verir.
-- 80 ve 443 başka bir programdaysa `.env` dosyasında `DINLEME_IP` ile bu kuruluma ayrı bir IP verin.
+- Alan adında Cloudflare proxy'sini (turuncu bulut) açmayın. Ziyaretçinin gerçek adresi kaybolur ve panel herkese 403 verir.
 
 ## Yedek
 
@@ -95,7 +124,7 @@ Ana proje yeni sürüm yayımladıkça bu depo da denenip güncellenir. Depoyu y
 
 **USB kart** sunucuya değil, bir Windows bilgisayara takılır ve projenin masaüstü uygulamasıyla kullanılır: [e-imza kılavuzu](https://github.com/hamzadenizyilmaz/GIB-Framework/blob/v7.5.6/docs/e-imza.md).
 
-**HSM** için üreticinin Linux x64 PKCS#11 kitaplığını `hsm/` klasörüne, PIN'i `gizli/hsm_pin` dosyasına koyun. `.env` dosyasına şunları ekleyip `sudo ./gib.sh kur` çalıştırın:
+**HSM** için üreticinin Linux x64 PKCS#11 kitaplığını `hsm/` klasörüne, PIN'i `gizli/hsm_pin` dosyasına koyun. `.env` dosyasına şunları ekleyip `sudo ./gib.sh kur` çalıştırın. `COMPOSE_FILE` satırı zaten varsa yenisini yazmayın, sonuna `:compose.hsm.yaml` ekleyin.
 
 ```
 COMPOSE_FILE=compose.yaml:compose.hsm.yaml
@@ -117,7 +146,8 @@ Değişiklikten sonra `sudo ./gib.sh kur` çalıştırın.
 
 | Sorun | Çözüm |
 |---|---|
-| Panel 403 veriyor | `sudo docker compose logs app \| grep -E "engellendi\|reddedildi"` uygulamanın gördüğü adresi gösterir. Kendi adresinizse `ip-ekle` ile ekleyin; değilse önde bir vekil sunucu vardır. |
+| Panel 403 veriyor | `sudo docker compose logs app \| grep -E "engellendi\|reddedildi"` uygulamanın gördüğü adresi gösterir. Kendi adresinizse `ip-ekle` ile ekleyin; değilse önde Cloudflare proxy'si veya adresinizi iletmeyen bir web sunucusu vardır. |
+| Nginx Proxy Manager 502 veriyor | `sudo docker compose ps` çıktısında `app` satırı `healthy` olmalı. Öyleyse yönlendirdiğiniz adresi `.env` içindeki `VEKIL_ADRESI` ile karşılaştırın. |
 | Sertifika alınamıyor | `sudo docker compose logs caddy`. A kaydı bu sunucuyu göstermeli, AAAA kaydı olmamalı, 80 ve 443 dışarıdan açık olmalı. |
 | Derleme GİB paketinin özeti yüzünden duruyor | GİB şema paketini yenilemiştir. İnceledikten sonra `.env` dosyasına `GIB_SEMA_ONAYI=1` yazın. |
 | Panelde sürüm 7.5.5 görünüyor | Doğru. v7.5.6 etiketindeki kod kendini 7.5.5 olarak tanıtıyor. |
@@ -140,7 +170,10 @@ Ayrıca uygulama SQL Server'a yönetici olarak değil kısıtlı bir hesapla ba�
 28 Aralık 2026'da Ubuntu 24.04 üzerinde, Docker 29 ve Compose 5 ile:
 
 - Sıfırdan kurulum, tarayıcıdaki ilk kurulum formu, Docker'ın yeniden başlaması
-- İzin listesi: yabancı adres, sahte `X-Forwarded-For`, panelden ve komutla değişiklik
+- Nginx Proxy Manager 2.17'nin arkasında kurulum, güncelleme ve geri yükleme; kurulu paneli onun arkasına alma, geri çıkarma
+- Yavaş diskte kurulum (saniyede 60 işlem, 6 MB), SQL Server'ın ilk açılışının yarıda kesilmesi
+- En eski desteklenen Compose 2.24 ile kurulum, yedek ve güncelleme
+- İzin listesi: yabancı adres, sahte `X-Forwarded-For` ve `X-Real-IP`, panelden ve komutla değişiklik
 - Deneme kipinde fatura: oluşturma, onay, imza, (sahte) gönderim, PDF, müşteri bağlantısı
 - Yazılım HSM'i (SoftHSM) ile fatura imzası
 - Yedek; aynı sunucuda, boş sunucuda ve veritabanı dosyası bozukken geri yükleme; disk doluyken yedek; panelin kendi yedeği

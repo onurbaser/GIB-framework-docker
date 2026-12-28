@@ -47,6 +47,8 @@ denetle() {
     case "$(docker info --format '{{.OperatingSystem}} {{.SecurityOptions}}')" in
         *"Docker Desktop"* | *rootless*) hata "Docker Desktop ve rootless Docker desteklenmez. Linux sunucuda normal Docker Engine kullanın." ;;
     esac
+    # Konteynerlere bağlanan bu dosyaları oradaki sıradan kullanıcılar da okuyabilmeli.
+    chmod a+r Caddyfile docker/*
     # Gece yedeği sürerken güncelleme gibi iki işlem birbirine karışmasın.
     exec 9< gib.sh
     flock -n 9 || hata "Başka bir gib.sh işlemi sürüyor, bitince yeniden deneyin."
@@ -61,6 +63,38 @@ ayar_sor() {
     read -rp "Panele girecek IPv4 adresi (internette \"ip adresim\" diye aratıp bulabilirsiniz): " ip
     [[ $ip =~ ^[0-9]+(\.[0-9]+){3}(/[0-9]+)?(,[0-9]+(\.[0-9]+){3}(/[0-9]+)?)*$ ]] || hata "Geçersiz IPv4 adresi: $ip"
     sed "s|^ALAN_ADI=.*|ALAN_ADI=$alan|; s|^YONETICI_IP=.*|YONETICI_IP=$ip|" .env.example > .env
+}
+
+# 80 veya 443 başka bir web sunucusundaysa (ör. Nginx Proxy Manager) panel onun arkasında çalışır.
+# Seçilen adres Docker'ın iç adresidir: bu sunucudaki programlar ve konteynerler erişir, internetten erişilemez.
+vekil_sec() {
+    local dosyalar adres port=14080
+    [ -z "$(ayar VEKIL_ADRESI)$(ayar DINLEME_IP)" ] || return 0
+    # Portlar bu kurulumun kendi Caddy'sindeyse sorun yok.
+    [ -z "$(docker ps -q -f label=com.docker.compose.service=caddy -f "label=com.docker.compose.project.working_dir=$PWD")" ] || return 0
+    [ -n "$(ss -ltnH '( sport = :80 or sport = :443 )')" ] || return 0
+    adres=$(ip -4 -o addr show docker0 2> /dev/null | sed -n 's|.* inet \([0-9.]*\)/.*|\1|p')
+    [ -n "$adres" ] || hata "80 veya 443 portu kullanımda ve docker0 ağı yok. README dosyasındaki VEKIL_ADRESI ayarını .env içine kendiniz yazın."
+    while [ -n "$(ss -ltnH "( sport = :$port )")" ]; do port=$((port + 1)); done
+    adres=$adres:$port
+    dosyalar=$(ayar COMPOSE_FILE compose.yaml)
+    sed -i '/^COMPOSE_FILE=/d' .env
+    printf '\n# 80 veya 443 portu dolu olduğu için ./gib.sh ekledi:\nCOMPOSE_FILE=%s\nVEKIL_ADRESI=%s\n' \
+        "$dosyalar:compose.vekil.yaml" "$adres" >> .env
+    bilgi "80 veya 443 portu kullanımda. Panel, oradaki web sunucusunun arkasında çalışacak: http://$adres"
+}
+
+ayarla() {
+    [ -f .env ] || ayar_sor
+    vekil_sec
+}
+
+# Panel bir web sunucusunun arkasındaysa orada yapılacak ayarı hatırlatır.
+vekil_notu() {
+    local adres
+    adres=$(ayar VEKIL_ADRESI)
+    [ -z "$adres" ] || printf 'Web sunucunuzda (ör. Nginx Proxy Manager) %s adresini http://%s adresine yönlendirin. Ayarlar README dosyasında.\n' \
+        "$(ayar ALAN_ADI)" "$adres"
 }
 
 # Bu sunucuda kurulumun veritabanı duruyor mu?
@@ -87,20 +121,25 @@ gizli_uret() {
         -keyout - 2> /dev/null > gizli/veri_anahtari.pem
     # gizli/ klasörüne yalnız root girebilir; içindekileri konteynerlerdeki sıradan kullanıcılar okuyabilmeli.
     chmod 444 gizli/*
-    chmod a+r Caddyfile docker/mssql.conf
     # Panelin "Yerel Disk" yedekleri buraya yazılır; 1654 uygulamanın kullanıcısıdır.
     chown 1654:1654 "$YEDEK/panel" 2> /dev/null || true
 }
 
 baslat() {
-    dc up -d --remove-orphans || { dc logs --no-log-prefix --tail 20 dbkur; hata "Başlatılamadı, nedeni yukarıda."; }
+    local durum
+    dc up -d --remove-orphans || { dc logs --tail 15 db dbkur; hata "Başlatılamadı, nedeni yukarıda."; }
     bilgi "Uygulamanın açılması bekleniyor"
-    for _ in $(seq 60); do
-        [ "$(docker inspect -f '{{.State.Health.Status}}' "$(dc ps -aq app)")" != healthy ] || return 0
+    for _ in $(seq 200); do
+        durum=$(docker inspect -f '{{.State.Health.Status}} {{.RestartCount}}' "$(dc ps -aq app)")
+        case "$durum" in
+            healthy*) return 0 ;;
+            # Art arda çöküyorsa beklemenin yararı yok.
+            *" "[5-9] | *" "??*) break ;;
+        esac
         sleep 3
     done
     dc logs --no-log-prefix --tail 30 app
-    hata "Uygulama 3 dakikada açılmadı, son günlük satırları yukarıda."
+    hata "Uygulama açılmadı, son günlük satırları yukarıda."
 }
 
 # Asıl kurulum ile deneme aynı portları kullanır: calisiyor PROJE
@@ -108,7 +147,7 @@ calisiyor() { [ -n "$(docker ps -q -f "label=com.docker.compose.project=$1")" ];
 deneme_kapali() { ! calisiyor gib-demo || hata "Deneme kurulumu aynı portları kullanıyor. Önce: sudo ./gib.sh demo-sil"; }
 
 kur() {
-    [ -f .env ] || ayar_sor
+    ayarla
     YEDEK=$(ayar YEDEK_KLASORU ./yedek)
     gizli_uret
     bilgi "İmajlar hazırlanıyor (ilk seferde 5-15 dakika sürebilir)"
@@ -165,6 +204,7 @@ geri_yukle() {
         cp -a "$acilan/.env" "$acilan/gizli" .
         [ ! -e "$acilan/uygulama.env" ] || cp -a "$acilan/uygulama.env" .
         [ ! -e "$acilan/hsm" ] || cp -a "$acilan/hsm" .
+        vekil_sec
     fi
     YEDEK=$(ayar YEDEK_KLASORU ./yedek)
     gizli_uret
@@ -187,6 +227,7 @@ geri_yukle() {
     dc run --rm --no-deps -T --entrypoint bash app -c 'find /data -mindepth 1 -delete && tar -C /data -xz' < "$acilan/veri.tar.gz"
     baslat
     bilgi "Geri yükleme tamam: https://$(ayar ALAN_ADI)/"
+    vekil_notu
 }
 
 guncelle() {
@@ -207,7 +248,9 @@ guncelle() {
 }
 
 demo_sec() {
-    export COMPOSE_PROJECT_NAME=gib-demo COMPOSE_FILE=${COMPOSE_FILE:-compose.yaml}:compose.demo.yaml
+    local dosyalar=${COMPOSE_FILE:-$(ayar COMPOSE_FILE compose.yaml)}
+    # Deneme sahte imza kullanır, gerçek HSM'e bağlanmaz.
+    export COMPOSE_PROJECT_NAME=gib-demo COMPOSE_FILE=${dosyalar/:compose.hsm.yaml/}:compose.demo.yaml
     export DOCKER_AGI=198.18.34.16/28
     # Örnek kullanıcılar yalnız ilk açılışta oluşturulur; parola sonraki açılışlar için saklanır.
     mkdir -p gizli
@@ -223,6 +266,7 @@ case "${1:-}" in
         deneme_kapali
         kur
         printf '\nKurulum hazır: https://%s/\nKurulum anahtarı: %s\n' "$(ayar ALAN_ADI)" "$(cat gizli/kurulum_anahtari)"
+        vekil_notu
         ;;
     guncelle) denetle; guncelle ;;
     yedekle) denetle; yedekle; eskileri_sil ;;
@@ -235,9 +279,11 @@ case "${1:-}" in
     demo)
         denetle
         ! calisiyor gib-framework || hata "Asıl kurulum aynı portları kullanıyor. Önce: sudo docker compose stop"
+        ayarla
         demo_sec
         kur
         printf '\nDeneme hazır: https://%s/\nKullanıcı: yonetici   Parola: %s\n' "$(ayar ALAN_ADI)" "$DEMO_PAROLA"
+        vekil_notu
         ;;
     demo-sil) denetle; demo_sec; dc down -v; rm gizli/demo_parola ;;
     *)

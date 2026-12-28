@@ -6,20 +6,33 @@ SQLCMDPASSWORD=$(cat /run/secrets/sa_parola)
 DB_PAROLA=$(cat /run/secrets/db_parola)
 export SQLCMDPASSWORD DB_PAROLA
 
-sql() { /opt/mssql-tools18/bin/sqlcmd -S db -U sa -C -b -I -f 65001 -h -1 -W "$@"; }
+sql() { /opt/mssql-tools18/bin/sqlcmd -S db -U sa -C -b -r 0 -I -f 65001 -h -1 -W "$@"; }
 sor() { sql -d "$1" -Q "SET NOCOUNT ON; $2"; }
 kur=$(ls /betik/GIBFramework-Install-*.sql | sort -V | tail -1)
 yukselt=$(ls /betik/GIBFramework-Update-*.sql | sort -V | tail -1)
 ozet=$(sha256sum "$yukselt" | cut -c1-64)
 
-if [ "$(sor master "SELECT COUNT(*) FROM sys.databases WHERE name = N'GIBFramework'")" = 0 ]; then
+# Türkçe düzende olmayan SQL Server'da i/İ ve ı/I aramaları yanlış sonuç verir; sonradan düzeltilemez.
+yanlis=$(sor master "
+    SELECT TOP 1 d FROM (SELECT CONVERT(sysname, SERVERPROPERTY('Collation'))
+        UNION ALL SELECT collation_name FROM sys.databases WHERE name = N'GIBFramework') x(d)
+     WHERE d <> N'Turkish_CI_AS'")
+if [ -n "$yanlis" ]; then
+    echo "HATA: Veritabanı Türkçe düzende değil ($yanlis). İçinde verisi olmayan kurulumu silip yeniden kurun:" >&2
+    echo "deneme kurulumu için sudo ./gib.sh demo-sil, asıl kurulum için sudo docker compose down -v" >&2
+    exit 1
+fi
+
+var=$(sor master "SELECT COUNT(*) FROM sys.databases WHERE name = N'GIBFramework'")
+if [ "$var" = 0 ]; then
     # Yarım kalan kurulum gerçek veritabanı sanılmasın diye önce geçici adla kurulur.
     echo "Veritabanı kuruluyor: $(basename "$kur")"
     sor master "
         DROP DATABASE IF EXISTS GIBFramework_kurulum;
         CREATE DATABASE GIBFramework_kurulum
             ON (NAME = GIBFramework, FILENAME = '/var/opt/mssql/data/GIBFramework.mdf')
-            LOG ON (NAME = GIBFramework_log, FILENAME = '/var/opt/mssql/data/GIBFramework_log.ldf');
+            LOG ON (NAME = GIBFramework_log, FILENAME = '/var/opt/mssql/data/GIBFramework_log.ldf')
+            COLLATE Turkish_CI_AS;
         ALTER DATABASE GIBFramework_kurulum SET RECOVERY SIMPLE;
         ALTER DATABASE GIBFramework_kurulum SET AUTO_CLOSE OFF;"
     sql -d GIBFramework_kurulum -i "$kur" > /tmp/sql.log || { tail -20 /tmp/sql.log; exit 1; }

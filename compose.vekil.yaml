@@ -1,0 +1,12 @@
+# 80 veya 443 başka bir web sunucusundaysa (ör. Nginx Proxy Manager) panel onun arkasında çalışır.
+# .env dosyasında COMPOSE_FILE=compose.yaml:compose.vekil.yaml ve VEKIL_ADRESI varsa devrededir;
+# ./gib.sh kur, portları dolu görünce ikisini de kendisi yazar.
+services:
+  caddy:
+    scale: 0
+  app:
+    environment:
+      # Web sunucusu HTTP isteğini de geçirirse uygulama HTTPS'e yönlendirsin.
+      ASPNETCORE_HTTPS_PORT: "443"
+    ports:
+      - ${VEKIL_ADRESI:?.env dosyasında VEKIL_ADRESI tanımlı değil}:8080

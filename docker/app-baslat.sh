@@ -27,5 +27,9 @@ if [ -f /run/secrets/hsm_pin ]; then
     export GIB_HSM_PIN
 fi
 
+# Chrome 300 MB'tır. Sunucu yeni açıldığında yavaş diskten okunması, uygulamanın PDF için tanıdığı 18 saniyeyi
+# aşar. Uygulama açıldıktan sonra arka planda okunup belleğe alınır, ilk PDF beklemez.
+(sleep 60; cat /opt/google/chrome/* > /dev/null 2>&1) &
+
 cd /data
 exec dotnet /app/GIBFramework.dll
