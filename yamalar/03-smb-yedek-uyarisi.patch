@@ -1,0 +1,21 @@
+NAS / SMB yedeği Linux'ta sessizce boşa gitmesin.
+
+Uygulama \\sunucu\paylasim yoluna yalnız Windows'ta bağlanabiliyor. Linux'ta
+aynı yolu sıradan bir klasör adı sayıp yedeği konteynerin içine yazıyor ve
+"başarılı" diyor. Yama bunun yerine ne yapılacağını söyleyen bir hata verir.
+
+diff --git a/GIBFramework/Services/Backup/BackupStorageAdapters.cs b/GIBFramework/Services/Backup/BackupStorageAdapters.cs
+index 994d446..c20039c 100644
+--- a/GIBFramework/Services/Backup/BackupStorageAdapters.cs
++++ b/GIBFramework/Services/Backup/BackupStorageAdapters.cs
+@@ -158,6 +158,10 @@ public sealed class BackupStorageAdapters(IHttpClientFactory httpFactory, IHostE
+ 
+     private static async Task<T> WithSmbConnection<T>(string share, string? username, string? password, Func<string, Task<T>> action)
+     {
++        // Linux ağ paylaşımına kendisi bağlanamaz; \\nas\pay gibi bir yol burada sıradan bir klasör adı sayılır ve yedek konteynerin içine yazılırdı.
++        if (!OperatingSystem.IsWindows() && !(Path.IsPathRooted(share) && Directory.Exists(share)))
++            throw new ValidationFailedException("BACKUP_SMB_UNSUPPORTED", "Bu kurulumda NAS / SMB paylaşımına doğrudan bağlanılamaz. Paylaşımı sunucuda bir klasöre bağlayın, .env dosyasında YEDEK_KLASORU olarak gösterin ve burada sağlayıcı olarak Yerel Disk, klasör olarak /yedek seçin.", []);
++
+         var connected = false;
+         if (OperatingSystem.IsWindows() && !string.IsNullOrWhiteSpace(username) && !string.IsNullOrEmpty(password))
+         {

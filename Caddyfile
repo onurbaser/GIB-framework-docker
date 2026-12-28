@@ -1,0 +1,11 @@
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$ALAN_ADI} {
+	{$TLS_AYARI}
+	encode zstd gzip
+	reverse_proxy app:8080
+}

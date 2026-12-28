@@ -1,0 +1,18 @@
+Resmî GİB şemalarını indiren betik Linux'ta çalışsın.
+
+Betik klasör yolunun sonuna Windows ayracı (\) ekliyor. Linux'ta bu yüzden
+her dosyayı "yol dışına çıkma" sanıp duruyor.
+
+diff --git a/GIBFramework/Scripts/Install-GibOfficialSchemas.ps1 b/GIBFramework/Scripts/Install-GibOfficialSchemas.ps1
+index b21c781..110643a 100644
+--- a/GIBFramework/Scripts/Install-GibOfficialSchemas.ps1
++++ b/GIBFramework/Scripts/Install-GibOfficialSchemas.ps1
+@@ -70,7 +70,7 @@ function Get-OfficialPackage([string]$Url, [string]$OutFile, [string]$ExpectedSh
+ }
+ 
+ function Safe-ExtractZip([string]$ZipPath, [string]$DestDir) {
+-    $fullDest = [System.IO.Path]::GetFullPath($DestDir).TrimEnd('\') + '\'
++    $fullDest = [System.IO.Path]::GetFullPath($DestDir).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+     New-Item -ItemType Directory -Path $fullDest -Force | Out-Null
+     $zip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+     try {

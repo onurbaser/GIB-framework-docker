@@ -1,0 +1,277 @@
+HSM / PKCS#11 ile imza Linux'ta çalışsın.
+
+Uygulama PKCS#11 kitaplığını Windows'un bellek düzenine göre çağırıyor
+(CK_ULONG 4 bayt, yapılar 1 bayta hizalı). Linux'ta CK_ULONG 8 bayttır ve
+yapılar normal hizalanır. Yama olmadan HSM'e ilk erişimde bütün uygulama
+çöker. Yamalı kod yalnız Linux içindir, Windows'ta kullanılamaz.
+
+diff --git a/GIBFramework/Infrastructure/Signing/Pkcs11Module.cs b/GIBFramework/Infrastructure/Signing/Pkcs11Module.cs
+index d2502a2..111ba9e 100644
+--- a/GIBFramework/Infrastructure/Signing/Pkcs11Module.cs
++++ b/GIBFramework/Infrastructure/Signing/Pkcs11Module.cs
+@@ -5,12 +5,12 @@ using System.Text;
+ 
+ namespace GIBFramework.Infrastructure.Signing;
+ 
+-public sealed class Pkcs11Exception(string function, uint code) : CryptographicException($"PKCS#11 {function} başarısız (0x{code:X8}).")
++public sealed class Pkcs11Exception(string function, nuint code) : CryptographicException($"PKCS#11 {function} başarısız (0x{code:X8}).")
+ {
+-    public uint Code { get; } = code;
++    public uint Code { get; } = (uint)code;
+ }
+ 
+-public sealed record Pkcs11Token(uint Slot, string Label, string Manufacturer, string Model, string Serial);
++public sealed record Pkcs11Token(nuint Slot, string Label, string Manufacturer, string Model, string Serial);
+ 
+ public sealed unsafe class Pkcs11Module : IDisposable
+ {
+@@ -28,27 +28,27 @@ public sealed unsafe class Pkcs11Module : IDisposable
+     private const uint MechanismRsaPkcs = 0x0001;
+     private const uint MechanismEcdsa = 0x1041;
+ 
+-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
++    [StructLayout(LayoutKind.Sequential)]
+     private struct Attribute
+     {
+-        public uint Type;
++        public nuint Type;
+         public void* Value;
+-        public uint Length;
++        public nuint Length;
+     }
+ 
+-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
++    [StructLayout(LayoutKind.Sequential)]
+     private struct Mechanism
+     {
+-        public uint Type;
++        public nuint Type;
+         public void* Parameter;
+-        public uint Length;
++        public nuint Length;
+     }
+ 
+-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
++    [StructLayout(LayoutKind.Sequential)]
+     private struct InitializeArguments
+     {
+         public nint CreateMutex, DestroyMutex, LockMutex, UnlockMutex;
+-        public uint Flags;
++        public nuint Flags;
+         public nint Reserved;
+     }
+ 
+@@ -76,48 +76,48 @@ public sealed unsafe class Pkcs11Module : IDisposable
+         }
+ 
+         void* list;
+-        Check("C_GetFunctionList", ((delegate* unmanaged[Cdecl]<void**, uint>)entry)(&list));
+-        _functions = (nint*)((byte*)list + 2);
++        Check("C_GetFunctionList", ((delegate* unmanaged[Cdecl]<void**, nuint>)entry)(&list));
++        _functions = (nint*)((byte*)list + sizeof(nint));
+         _finalize = Initialize();
+     }
+ 
+     internal Pkcs11Module(nint functionList)
+     {
+-        _functions = (nint*)((byte*)functionList + 2);
++        _functions = (nint*)((byte*)functionList + sizeof(nint));
+         _finalize = Initialize();
+     }
+ 
+     private bool Initialize()
+     {
+         var arguments = new InitializeArguments { Flags = 2 };
+-        var result = ((delegate* unmanaged[Cdecl]<void*, uint>)_functions[0])(&arguments);
++        var result = ((delegate* unmanaged[Cdecl]<void*, nuint>)_functions[0])(&arguments);
+         if (result != AlreadyInitialized) Check("C_Initialize", result);
+         return result == Ok;
+     }
+ 
+     public IReadOnlyList<Pkcs11Token> Tokens()
+     {
+-        var getSlots = (delegate* unmanaged[Cdecl]<byte, uint*, uint*, uint>)_functions[4];
+-        uint count = 0;
++        var getSlots = (delegate* unmanaged[Cdecl]<byte, nuint*, nuint*, nuint>)_functions[4];
++        nuint count = 0;
+         Check("C_GetSlotList", getSlots(1, null, &count));
+         if (count == 0) return [];
+-        var slots = new uint[count];
+-        fixed (uint* pointer = slots) Check("C_GetSlotList", getSlots(1, pointer, &count));
++        var slots = new nuint[count];
++        fixed (nuint* pointer = slots) Check("C_GetSlotList", getSlots(1, pointer, &count));
+         var tokens = new List<Pkcs11Token>();
+-        var info = stackalloc byte[160];
++        var info = stackalloc byte[256];
+         foreach (var slot in slots.Take((int)count))
+         {
+-            if (((delegate* unmanaged[Cdecl]<uint, void*, uint>)_functions[6])(slot, info) != Ok) continue;
++            if (((delegate* unmanaged[Cdecl]<nuint, void*, nuint>)_functions[6])(slot, info) != Ok) continue;
+             tokens.Add(new Pkcs11Token(slot, Text(info, 32), Text(info + 32, 32), Text(info + 64, 16), Text(info + 80, 16)));
+         }
+ 
+         return tokens;
+     }
+ 
+-    public uint OpenSession(uint slot, string? pin)
++    public nuint OpenSession(nuint slot, string? pin)
+     {
+-        uint session;
+-        Check("C_OpenSession", ((delegate* unmanaged[Cdecl]<uint, uint, void*, void*, uint*, uint>)_functions[12])(slot, 4, null, null, &session));
++        nuint session;
++        Check("C_OpenSession", ((delegate* unmanaged[Cdecl]<nuint, nuint, void*, void*, nuint*, nuint>)_functions[12])(slot, 4, null, null, &session));
+         if (pin is null) return session;
+         try
+         {
+@@ -132,16 +132,16 @@ public sealed unsafe class Pkcs11Module : IDisposable
+         return session;
+     }
+ 
+-    public void CloseSession(uint session) => _ = ((delegate* unmanaged[Cdecl]<uint, uint>)_functions[13])(session);
++    public void CloseSession(nuint session) => _ = ((delegate* unmanaged[Cdecl]<nuint, nuint>)_functions[13])(session);
+ 
+-    private void Login(uint session, uint user, string pin)
++    private void Login(nuint session, nuint user, string pin)
+     {
+         var bytes = Encoding.UTF8.GetBytes(pin);
+         try
+         {
+             fixed (byte* pointer = bytes)
+             {
+-                var result = ((delegate* unmanaged[Cdecl]<uint, uint, byte*, uint, uint>)_functions[18])(session, user, pointer, (uint)bytes.Length);
++                var result = ((delegate* unmanaged[Cdecl]<nuint, nuint, byte*, nuint, nuint>)_functions[18])(session, user, pointer, (nuint)bytes.Length);
+                 if (result != AlreadyLoggedIn) Check("C_Login", result);
+             }
+         }
+@@ -151,7 +151,7 @@ public sealed unsafe class Pkcs11Module : IDisposable
+         }
+     }
+ 
+-    public IReadOnlyList<(X509Certificate2 Certificate, byte[] Id)> Certificates(uint session)
++    public IReadOnlyList<(X509Certificate2 Certificate, byte[] Id)> Certificates(nuint session)
+     {
+         var found = new List<(X509Certificate2, byte[])>();
+         foreach (var handle in Find(session, ObjectCertificate, null))
+@@ -171,58 +171,58 @@ public sealed unsafe class Pkcs11Module : IDisposable
+         return found;
+     }
+ 
+-    public uint? PrivateKey(uint session, byte[] id) => Find(session, ObjectPrivateKey, id) is [var handle, ..] ? handle : null;
++    public nuint? PrivateKey(nuint session, byte[] id) => Find(session, ObjectPrivateKey, id) is [var handle, ..] ? handle : null;
+ 
+-    public byte[] SignHash(uint session, uint key, byte[] input, bool ecdsa, string? pin)
++    public byte[] SignHash(nuint session, nuint key, byte[] input, bool ecdsa, string? pin)
+     {
+         var authenticate = pin is not null && Read(session, key, AttributeAlwaysAuthenticate) is [not 0];
+         var mechanism = new Mechanism { Type = ecdsa ? MechanismEcdsa : MechanismRsaPkcs };
+-        Check("C_SignInit", ((delegate* unmanaged[Cdecl]<uint, void*, uint, uint>)_functions[42])(session, &mechanism, key));
++        Check("C_SignInit", ((delegate* unmanaged[Cdecl]<nuint, void*, nuint, nuint>)_functions[42])(session, &mechanism, key));
+         if (authenticate) Login(session, ContextPin, pin!);
+         var output = new byte[1024];
+-        var length = (uint)output.Length;
++        var length = (nuint)output.Length;
+         fixed (byte* data = input)
+         fixed (byte* signature = output)
+         {
+-            Check("C_Sign", ((delegate* unmanaged[Cdecl]<uint, byte*, uint, byte*, uint*, uint>)_functions[43])(session, data, (uint)input.Length, signature, &length));
++            Check("C_Sign", ((delegate* unmanaged[Cdecl]<nuint, byte*, nuint, byte*, nuint*, nuint>)_functions[43])(session, data, (nuint)input.Length, signature, &length));
+         }
+ 
+         return output[..(int)length];
+     }
+ 
+-    private List<uint> Find(uint session, uint objectClass, byte[]? id)
++    private List<nuint> Find(nuint session, nuint objectClass, byte[]? id)
+     {
+-        var handles = new List<uint>();
++        var handles = new List<nuint>();
+         fixed (byte* idPointer = id)
+         {
+             var template = stackalloc Attribute[2];
+-            template[0] = new Attribute { Type = AttributeClass, Value = &objectClass, Length = sizeof(uint) };
+-            template[1] = new Attribute { Type = AttributeId, Value = idPointer, Length = (uint)(id?.Length ?? 0) };
+-            Check("C_FindObjectsInit", ((delegate* unmanaged[Cdecl]<uint, void*, uint, uint>)_functions[26])(session, template, id is null ? 1u : 2u));
++            template[0] = new Attribute { Type = AttributeClass, Value = &objectClass, Length = (nuint)sizeof(nuint) };
++            template[1] = new Attribute { Type = AttributeId, Value = idPointer, Length = (nuint)(id?.Length ?? 0) };
++            Check("C_FindObjectsInit", ((delegate* unmanaged[Cdecl]<nuint, void*, nuint, nuint>)_functions[26])(session, template, (nuint)(id is null ? 1u : 2u)));
+             try
+             {
+                 while (handles.Count < 200)
+                 {
+-                    uint handle, count;
+-                    Check("C_FindObjects", ((delegate* unmanaged[Cdecl]<uint, uint*, uint, uint*, uint>)_functions[27])(session, &handle, 1, &count));
++                    nuint handle, count;
++                    Check("C_FindObjects", ((delegate* unmanaged[Cdecl]<nuint, nuint*, nuint, nuint*, nuint>)_functions[27])(session, &handle, 1, &count));
+                     if (count == 0) break;
+                     handles.Add(handle);
+                 }
+             }
+             finally
+             {
+-                _ = ((delegate* unmanaged[Cdecl]<uint, uint>)_functions[28])(session);
++                _ = ((delegate* unmanaged[Cdecl]<nuint, nuint>)_functions[28])(session);
+             }
+         }
+ 
+         return handles;
+     }
+ 
+-    private byte[]? Read(uint session, uint handle, uint type)
++    private byte[]? Read(nuint session, nuint handle, nuint type)
+     {
+-        var read = (delegate* unmanaged[Cdecl]<uint, uint, void*, uint, uint>)_functions[24];
++        var read = (delegate* unmanaged[Cdecl]<nuint, nuint, void*, nuint, nuint>)_functions[24];
+         var attribute = new Attribute { Type = type };
+-        if (read(session, handle, &attribute, 1) != Ok || attribute.Length is uint.MaxValue or > 64 * 1024) return null;
++        if (read(session, handle, &attribute, 1) != Ok || attribute.Length > 64 * 1024) return null;
+         var value = new byte[attribute.Length];
+         fixed (byte* pointer = value)
+         {
+@@ -233,14 +233,14 @@ public sealed unsafe class Pkcs11Module : IDisposable
+ 
+     private static string Text(byte* value, int length) => Encoding.UTF8.GetString(value, length).TrimEnd(' ', '\0');
+ 
+-    private static void Check(string function, uint result)
++    private static void Check(string function, nuint result)
+     {
+         if (result != Ok) throw new Pkcs11Exception(function, result);
+     }
+ 
+     public void Dispose()
+     {
+-        if (_finalize) _ = ((delegate* unmanaged[Cdecl]<void*, uint>)_functions[1])(null);
++        if (_finalize) _ = ((delegate* unmanaged[Cdecl]<void*, nuint>)_functions[1])(null);
+         if (_library != 0) NativeLibrary.Free(_library);
+     }
+ }
+diff --git a/GIBFramework/Infrastructure/Signing/Pkcs11SigningProvider.cs b/GIBFramework/Infrastructure/Signing/Pkcs11SigningProvider.cs
+index 98d971e..e1ad79c 100644
+--- a/GIBFramework/Infrastructure/Signing/Pkcs11SigningProvider.cs
++++ b/GIBFramework/Infrastructure/Signing/Pkcs11SigningProvider.cs
+@@ -44,7 +44,7 @@ public sealed class Pkcs11SigningProvider(SigningOptions options, Func<SigningMo
+     {
+         private readonly Lock _gate = new();
+         private Pkcs11Module? _module;
+-        private uint? _session;
++        private nuint? _session;
+         private string? _rejectedPin;
+ 
+         public SigningCredential Open(string thumbprint)
+@@ -73,7 +73,7 @@ public sealed class Pkcs11SigningProvider(SigningOptions options, Func<SigningMo
+             return pin;
+         }
+ 
+-        private T Run<T>(Func<Pkcs11Module, uint, T> work)
++        private T Run<T>(Func<Pkcs11Module, nuint, T> work)
+         {
+             lock (_gate)
+             {
+@@ -106,7 +106,7 @@ public sealed class Pkcs11SigningProvider(SigningOptions options, Func<SigningMo
+             }
+         }
+ 
+-        private uint Login(Pkcs11Module module)
++        private nuint Login(Pkcs11Module module)
+         {
+             var pin = Pin();
+             if (pin is not null && pin == _rejectedPin)

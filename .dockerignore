@@ -1,0 +1,4 @@
+# İmaja yalnız bunlar girer; .env ve gizli/ derleyiciye hiç gönderilmez.
+*
+!docker
+!yamalar

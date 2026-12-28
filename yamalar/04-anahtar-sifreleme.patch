@@ -1,0 +1,44 @@
+Panelde kayıtlı parolaları koruyan anahtarlar diskte şifreli dursun.
+
+Uygulama bu anahtarları Windows'ta DPAPI ile şifreliyor, Linux'ta düz metin
+bırakıyor. Yama, Security:DataProtectionCertificatePath ayarındaki PEM
+sertifikasıyla şifreler.
+
+diff --git a/GIBFramework/Base/Extensions/ServiceCollectionExtensions.cs b/GIBFramework/Base/Extensions/ServiceCollectionExtensions.cs
+index 5743a58..ccb1ae9 100644
+--- a/GIBFramework/Base/Extensions/ServiceCollectionExtensions.cs
++++ b/GIBFramework/Base/Extensions/ServiceCollectionExtensions.cs
+@@ -8,6 +8,7 @@ using GIBFramework.Services.Reports;
+ using GIBFramework.Services.Security;
+ using Microsoft.AspNetCore.Authentication;
+ using System.Security.Cryptography;
++using System.Security.Cryptography.X509Certificates;
+ using System.Text;
+ using System.Threading.RateLimiting;
+ using Microsoft.Data.SqlClient;
+@@ -141,6 +142,11 @@ public static class ServiceCollectionExtensions
+         {
+             dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+         }
++        else if (!string.IsNullOrWhiteSpace(security.DataProtectionCertificatePath))
++        {
++            // Linux'ta DPAPI yoktur; anahtarlar diske RSA sertifikasıyla şifrelenerek yazılır.
++            dataProtection.ProtectKeysWithCertificate(X509Certificate2.CreateFromPemFile(security.DataProtectionCertificatePath));
++        }
+ 
+         services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
+         services.AddHttpContextAccessor();
+diff --git a/GIBFramework/Options/GibFrameworkOptions.cs b/GIBFramework/Options/GibFrameworkOptions.cs
+index fbe95e0..cae5d86 100644
+--- a/GIBFramework/Options/GibFrameworkOptions.cs
++++ b/GIBFramework/Options/GibFrameworkOptions.cs
+@@ -78,6 +78,9 @@ public sealed class SecurityOptions
+ 
+     public string DataProtectionKeysPath { get; set; } = "keys";
+ 
++    // Windows dışında: sertifikayı ve özel anahtarını birlikte içeren PEM dosyası.
++    public string DataProtectionCertificatePath { get; set; } = string.Empty;
++
+     public string InvoiceLinkSigningKey { get; set; } = string.Empty;
+ 
+     public int LoginRateLimitPerMinute { get; set; } = 10;

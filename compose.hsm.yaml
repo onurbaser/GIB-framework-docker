@@ -1,0 +1,16 @@
+# HSM ile imza. .env dosyasına COMPOSE_FILE=compose.yaml:compose.hsm.yaml yazılınca devreye girer.
+# hsm/ klasörüne üreticinin Linux x64 PKCS#11 kitaplığı, gizli/hsm_pin dosyasına PIN konur.
+services:
+  app:
+    volumes:
+      - ./hsm:/hsm:ro
+    secrets: [hsm_pin]
+    environment:
+      LD_LIBRARY_PATH: /hsm
+      Signing__Modules__0__Name: hsm
+      Signing__Modules__0__LibraryPath: /hsm/${HSM_KITAPLIK:?.env dosyasında HSM_KITAPLIK tanımlı değil}
+      Signing__Modules__0__TokenLabel: ${HSM_ETIKET:-}
+      Signing__Modules__0__PinVariable: GIB_HSM_PIN
+
+secrets:
+  hsm_pin: { file: ./gizli/hsm_pin }

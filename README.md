@@ -1,0 +1,150 @@
+# GIB-framework-docker
+
+[GIB Framework](https://github.com/hamzadenizyilmaz/GIB-Framework) e-Fatura / e-Arşiv panelini (v7.5.6) Linux sunucuda Docker ile çalıştırır. Proje Windows Server ve IIS için yazılmıştır. Buradaki kurulum onu dört küçük [yamayla](#yamalar) Linux'ta derler, yanına SQL Server Express'i ve HTTPS için Caddy'yi ekler.
+
+> [!CAUTION]
+> Resmî bir ürün değildir; ne GİB'le ne de projenin yazarıyla bağlantısı vardır. Yazar, bağımsız kontroller tamamlanmadan gerçek fatura kesilmemesi için [uyarıyor](https://github.com/hamzadenizyilmaz/GIB-Framework#readme). Bu Docker kurulumu da gerçek GİB bağlantısı, gerçek mali mühür ve gerçek HSM ile **denenmedi**. Ayrıntı: [Neler denendi](#neler-denendi)
+
+## Gereksinimler
+
+- x86-64 Linux sunucu, Docker Engine ve Compose 2.24 veya yenisi. Docker Desktop ve rootless Docker desteklenmez.
+- 4 GB bellek, 20 GB boş disk.
+- Sunucuyu gösteren bir alan adı. Yalnız A kaydı olsun; AAAA (IPv6) kaydı ve Cloudflare proxy'si (turuncu bulut) olmasın.
+- İnternetten erişilebilen 80 ve 443 portları.
+
+## Kurulum
+
+```bash
+sudo git clone https://github.com/onurbaser/GIB-framework-docker.git /opt/GIB-framework-docker
+cd /opt/GIB-framework-docker
+sudo ./gib.sh kur
+```
+
+Depo gizliyse GitHub sunucudan giriş ister. Bunun için sunucuya bir [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) ekleyin ve depoyu SSH adresiyle alın.
+
+Betik panelin alan adını ve panele girecek IP adresini sorar, imajları derler (ilk seferde 5-15 dakika), sonunda adresi ve **kurulum anahtarını** yazar. Adresi tarayıcıda açıp formu doldurun: firma, platform yöneticisi, firma sahibi. Form bir kez çalışır, sonra kapanır.
+
+Önce yalnız bakmak isterseniz `sudo ./gib.sh demo` örnek firma ve sahte imzayla ayrı bir deneme kurulumu açar, `sudo ./gib.sh demo-sil` onu tümüyle siler.
+
+Kurulum Microsoft SQL Server Express'i indirir ve lisans koşullarını sizin adınıza kabul eder (`ACCEPT_EULA`).
+
+GIB Framework varsayılan ayarıyla GİB'e belge göndermez (`Providers:PortalOnly`). Bu depo o ayara dokunmaz.
+
+## Panele kimler girebilir
+
+Panel yalnız izin listesindeki IPv4 adreslerine açıktır, başkası 403 görür. Müşteriye gönderilen fatura bağlantıları (`/f/…`) herkese açıktır.
+
+```bash
+sudo ./gib.sh ip-ekle 85.1.2.3
+```
+
+- Liste panelde **Ayarlar > Güvenlik > IP Erişimi** sayfasından da yönetilir. Orada kendinizi dışarıda bırakırsanız yukarıdaki komut sizi geri alır.
+- Webhook gönderen sitelerin (e-ticaret, pazaryeri) IP'leri de listede olmalıdır.
+- Önüne Cloudflare proxy'si, nginx veya başka bir vekil sunucu koymayın. Ziyaretçinin gerçek adresi kaybolur ve panel herkese 403 verir.
+- 80 ve 443 başka bir programdaysa `.env` dosyasında `DINLEME_IP` ile bu kuruluma ayrı bir IP verin.
+
+## Yedek
+
+```bash
+sudo ./gib.sh yedekle
+```
+
+`yedek/gib-TARİH-SAAT.tar` dosyasına veritabanı, panel verileri, ayarlar ve **bütün parolalarla anahtarlar** girer. Dosya şifreli değildir, güvenli yerde saklayın. Son 14 yedek tutulur (`YEDEK_ADEDI`).
+
+Her gece almak için `/etc/cron.d/gib-yedek` dosyası:
+
+```
+30 3 * * * root /opt/GIB-framework-docker/gib.sh yedekle > /dev/null
+```
+
+Geri yüklemek için, aynı sunucuda veya bu depoyu aldığınız boş bir sunucuda:
+
+```bash
+sudo ./gib.sh geri-yukle yedek/gib-20260101-033000.tar
+```
+
+Yeni sunucuda önce `kur` çalıştırmayın; ayarlar da yedekten gelir. Alan adının A kaydını yeni sunucuya çevirmeyi unutmayın.
+
+**NAS'a yedek:** Paylaşımı sunucuda bir klasöre bağlayın, `.env` dosyasında `YEDEK_KLASORU` olarak yazın ve `sudo ./gib.sh kur` çalıştırın. Örnek `/etc/fstab` satırı:
+
+```
+//nas/yedek  /mnt/gib-yedek  cifs  credentials=/root/.nas,uid=1654,gid=1654,file_mode=0600,dir_mode=0700,_netdev,nofail  0  0
+```
+
+**Panelin kendi yedeği** (Ayarlar > Sistem > Yedekleme & geri yükleme) için sağlayıcı olarak *Yerel Disk*, klasör olarak `/yedek` seçin; dosyalar `yedek/panel` klasörüne yazılır. Bu yedekte şifreleme anahtarları yoktur, `gib.sh yedekle` yerine geçmez. *NAS / SMB* seçeneği Linux'ta çalışmaz.
+
+## Güncelleme
+
+```bash
+cd /opt/GIB-framework-docker
+sudo git pull
+sudo ./gib.sh guncelle
+```
+
+Yeni imajları hazırlar, yedek alır, veritabanını yükseltir. Uygulama bu sırada kısa süre kapalı kalır. Bu depoda yenilik olmasa da ayda bir çalıştırın: SQL Server, .NET, Chrome ve Caddy'nin güvenlik güncellemeleri böyle gelir. Panelin kendi güncelleyicisi Windows içindir, burada kapalıdır.
+
+Geri dönmek için depoda eski sürüme geçin (`sudo git checkout`) ve güncellemeden hemen önce alınan yedeği geri yükleyin.
+
+**GIB Framework'ün yeni sürümüne geçmek** (depoyu yöneten için): `Dockerfile` içindeki `GIB_COMMIT` değerini yeni sürüm etiketinin commit değeriyle değiştirin ve önce `demo` ile deneyin. Bir yama yeni sürüme uymazsa derleme `patch does not apply` hatasıyla durur; o yamanın güncellenmesi gerekir.
+
+## Mali mühür
+
+**USB kart** sunucuya değil, bir Windows bilgisayara takılır ve projenin masaüstü uygulamasıyla kullanılır: [e-imza kılavuzu](https://github.com/hamzadenizyilmaz/GIB-Framework/blob/v7.5.6/docs/e-imza.md).
+
+**HSM** için üreticinin Linux x64 PKCS#11 kitaplığını `hsm/` klasörüne, PIN'i `gizli/hsm_pin` dosyasına koyun. `.env` dosyasına şunları ekleyip `sudo ./gib.sh kur` çalıştırın:
+
+```
+COMPOSE_FILE=compose.yaml:compose.hsm.yaml
+HSM_KITAPLIK=liburetici.so
+HSM_ETIKET=token-etiketi
+```
+
+Kitaplığın istediği ortam değişkenlerini `uygulama.env` dosyasına yazın. Anahtar firmaya panelden atanır: **Ayarlar > E-İmza / Mali Mühür > İmzalama ayarları > Sunucuda bulunan anahtarlar**. Uygulama bu sırada sertifikanın iptal durumunu sorguladığı için sunucunun Kamu SM adreslerine 80 portundan çıkabilmesi gerekir.
+
+## Ayarlar
+
+- `.env`: kurulumun ayarları. Açıklamalı liste [.env.example](.env.example) dosyasında.
+- `uygulama.env`: GIB Framework'ün kendi ayarları, her satırda bir `Bölüm__Ayar=değer`. Adlar projenin [kurulum kılavuzunda](https://github.com/hamzadenizyilmaz/GIB-Framework/blob/v7.5.6/install.md). Buraya yazılan değer paneldekinin yerine geçer.
+- `gizli/`: kurulumun ürettiği parolalar ve anahtarlar. Silinirse veriler okunamaz.
+
+Değişiklikten sonra `sudo ./gib.sh kur` çalıştırın.
+
+## Sorun giderme
+
+| Sorun | Çözüm |
+|---|---|
+| Panel 403 veriyor | `sudo docker compose logs app \| grep -E "engellendi\|reddedildi"` uygulamanın gördüğü adresi gösterir. Kendi adresinizse `ip-ekle` ile ekleyin; değilse önde bir vekil sunucu vardır. |
+| Sertifika alınamıyor | `sudo docker compose logs caddy`. A kaydı bu sunucuyu göstermeli, AAAA kaydı olmamalı, 80 ve 443 dışarıdan açık olmalı. |
+| Derleme GİB paketinin özeti yüzünden duruyor | GİB şema paketini yenilemiştir. İnceledikten sonra `.env` dosyasına `GIB_SEMA_ONAYI=1` yazın. |
+| Panelde sürüm 7.5.5 görünüyor | Doğru. v7.5.6 etiketindeki kod kendini 7.5.5 olarak tanıtıyor. |
+
+## Yamalar
+
+Kod bu depoda durmaz; derleme sırasında projenin kendi deposundan, sabit bir commit'ten indirilir ve `yamalar/` klasöründekiler uygulanır.
+
+| Yama | Neden |
+|---|---|
+| `01-hsm-linux` | HSM kodu Windows'un bellek düzenine göre yazılmış. Linux'ta ilk erişimde uygulamayı çökertiyor. |
+| `02-gib-sema-betigi` | Resmî GİB şemalarını indiren betik Linux klasör yollarında duruyor. |
+| `03-smb-yedek-uyarisi` | Linux'ta NAS / SMB yedeği hiçbir yere gitmeden "başarılı" görünüyor. Yama açık bir hata verdirir. |
+| `04-anahtar-sifreleme` | Paneldeki parolaları koruyan anahtarlar Linux'ta şifresiz saklanıyor. Yama onları bir sertifikayla şifreler. |
+
+Ayrıca uygulama SQL Server'a yönetici olarak değil kısıtlı bir hesapla bağlanır: tablo silemez, fatura ve denetim kayıtlarını koruyan kuralları kapatamaz. (Fatura durum geçmişi tablosu bunun dışındadır; panelin geri yükleme özelliği orada daha geniş yetki ister.) Konteyneri salt okunurdur ve ek yetkisi yoktur.
+
+## Neler denendi
+
+28 Aralık 2026'da Ubuntu 24.04 üzerinde, Docker 29 ve Compose 5 ile:
+
+- Sıfırdan kurulum, tarayıcıdaki ilk kurulum formu, Docker'ın yeniden başlaması
+- İzin listesi: yabancı adres, sahte `X-Forwarded-For`, panelden ve komutla değişiklik
+- Deneme kipinde fatura: oluşturma, onay, imza, (sahte) gönderim, PDF, müşteri bağlantısı
+- Yazılım HSM'i (SoftHSM) ile fatura imzası
+- Yedek; aynı sunucuda, boş sunucuda ve veritabanı dosyası bozukken geri yükleme; disk doluyken yedek; panelin kendi yedeği
+- Güncelleme ve eski sürüme dönüş, SQL Server 2022 ve 2025, 2022'den 2025'e geçiş
+- Sertifikanın kendiliğinden alınması (Let's Encrypt yerine yerel bir ACME sunucusuyla)
+
+**Denenmedi:** gerçek GİB bağlantısı, gerçek mali mühür ve HSM, USB kartla imza, gerçek alan adı ve Let's Encrypt, NAS bağlantısı, e-posta ve SMS, pazaryeri bağlantıları. Windows'taki bir kurulumdan taşıma da denenmedi; oradaki şifreli ayarlar Windows'a bağlı olduğu için panelde yeniden girilmeleri gerekir.
+
+## Lisans
+
+GIB Framework gibi [GPL-3.0](LICENSE). Derleme sırasında indirilen SQL Server Express, Google Chrome ve GİB şema paketleri kendi lisanslarına tabidir.

@@ -1,0 +1,129 @@
+name: gib-framework
+
+x-ortak: &ortak
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  db:
+    <<: *ortak
+    image: mcr.microsoft.com/mssql/server:${MSSQL_SURUM:-2022-latest}
+    # Parola "docker inspect" çıktısında görünmesin diye dosyadan okunur. İmajın kendi başlatma
+    # betiği kullanılmaz: durdurma sinyalini SQL Server'a iletmiyor, veritabanı zorla öldürülüyor.
+    entrypoint: ["/bin/bash", "-c", "export MSSQL_SA_PASSWORD=$$(cat /run/secrets/sa_parola); exec /opt/mssql/bin/sqlservr"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_COLLATION: Turkish_CI_AS
+      MSSQL_MEMORY_LIMIT_MB: ${SQL_BELLEK_MB:-2048}
+      TZ: Europe/Istanbul
+    secrets: [sa_parola, sql_crt, sql_key]
+    volumes:
+      - sql:/var/opt/mssql
+      - ./docker/mssql.conf:/var/opt/mssql/mssql.conf:ro
+    networks: [ic]
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=$$(cat /run/secrets/sa_parola) /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -l 5 -b -o /dev/null -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 10s
+      start_period: 120s
+      retries: 12
+
+  dbkur:
+    <<: *ortak
+    restart: "no"
+    build: &derleme
+      context: .
+      target: dbkur
+      args:
+        - GIB_COMMIT
+        - GIB_SEMA_ONAYI
+        - MSSQL_SURUM
+    secrets: [sa_parola, db_parola]
+    networks: [ic]
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    <<: *ortak
+    build:
+      <<: *derleme
+      target: app
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    env_file:
+      - path: uygulama.env
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      App__PublicUrl: https://${ALAN_ADI:?.env dosyasında ALAN_ADI tanımlı değil}
+      ReverseProxy__KnownNetworks__0: ${DOCKER_AGI:-198.18.34.0/28}
+      # Güncelleme imajla yapılır; paneldeki Windows güncelleyicisi burada çalışmaz.
+      Updates__Enabled: "false"
+      YONETICI_IP: ${YONETICI_IP:-}
+      TZ: Europe/Istanbul
+    secrets: [db_parola, sql_crt, jwt_anahtari, baglanti_anahtari, veri_anahtari, kurulum_anahtari]
+    volumes:
+      - veri:/data
+      - ${YEDEK_KLASORU:-./yedek}/panel:/yedek
+    networks: [web, ic]
+    stop_grace_period: 60s
+    depends_on:
+      dbkur: { condition: service_completed_successfully }
+    healthcheck:
+      # 4xx de "ayakta" demektir: izin listesi panelden 127.0.0.1'i kapatacak biçimde değiştirilebilir.
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' -H \"Host: $${App__PublicUrl#https://}\" http://127.0.0.1:8080/health | grep -q '^[234]'"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 4
+
+  caddy:
+    <<: *ortak
+    image: caddy:2
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      ALAN_ADI: ${ALAN_ADI}
+      TLS_AYARI: ${TLS_AYARI:-}
+    # Yalnız IPv4. Docker, IPv6 ziyaretçisinin adresini gizler; uygulama kimin geldiğini göremez.
+    ports:
+      - ${DINLEME_IP:-0.0.0.0}:80:80
+      - ${DINLEME_IP:-0.0.0.0}:443:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-veri:/data
+      - caddy-ayar:/config
+    networks: [web]
+
+networks:
+  web:
+    ipam:
+      config:
+        # Bilerek 10/172/192 dışında: uygulama o aralıkları "yerel ağ" sayıp paneli açıyor.
+        - subnet: ${DOCKER_AGI:-198.18.34.0/28}
+  ic:
+    internal: true
+
+volumes:
+  sql:
+  veri:
+  caddy-veri:
+  caddy-ayar:
+
+secrets:
+  sa_parola: { file: ./gizli/sa_parola }
+  db_parola: { file: ./gizli/db_parola }
+  sql_crt: { file: ./gizli/sql.crt }
+  sql_key: { file: ./gizli/sql.key }
+  jwt_anahtari: { file: ./gizli/jwt_anahtari }
+  baglanti_anahtari: { file: ./gizli/baglanti_anahtari }
+  veri_anahtari: { file: ./gizli/veri_anahtari.pem }
+  kurulum_anahtari: { file: ./gizli/kurulum_anahtari }

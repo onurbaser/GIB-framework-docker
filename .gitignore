@@ -1,0 +1,6 @@
+.env
+uygulama.env
+gizli/
+hsm/
+yedek/
+.geri-*/

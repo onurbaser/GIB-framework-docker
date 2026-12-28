@@ -1,0 +1,11 @@
+# Deneme kipi: örnek firma, sahte imza, sahte GİB. Gerçek fatura kesilemez.
+# ./gib.sh demo ile açılır, kendi veritabanını kullanır.
+services:
+  app:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Demo
+      Demo__Enabled: "true"
+      Demo__Password: ${DEMO_PAROLA:?./gib.sh demo ile başlatın}
+      Signing__Mode: DevSelfSigned
+      Compliance__AllowUnapprovedRules: "true"
+      Providers__PortalOnly: "false"
