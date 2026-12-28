@@ -5,6 +5,12 @@
 > [!CAUTION]
 > Resmî bir ürün değildir; ne GİB'le ne de projenin yazarıyla bağlantısı vardır. Yazar, bağımsız kontroller tamamlanmadan gerçek fatura kesilmemesi için [uyarıyor](https://github.com/hamzadenizyilmaz/GIB-Framework#readme). Bu Docker kurulumu da gerçek GİB bağlantısı, gerçek mali mühür ve gerçek HSM ile **denenmedi**. Ayrıntı: [Neler denendi](#neler-denendi)
 
+## Teşekkür
+
+Bu depo, [Hamza Deniz Yılmaz](https://github.com/hamzadenizyilmaz)'ın geliştirdiği [GIB Framework](https://github.com/hamzadenizyilmaz/GIB-Framework) sayesinde var. Panel, API, veritabanı ve e-belge işlemlerinin tamamı o projenin emeğidir; buradaki katkı yalnız Docker kurulumu ve dört küçük yamadır. Bu kadar kapsamlı bir çalışmayı açık kaynak olarak paylaştığı için kendisine çok teşekkür ederiz.
+
+Projeyi beğendiyseniz yıldızınızı ve desteğinizi [ana depoya](https://github.com/hamzadenizyilmaz/GIB-Framework) verin. Docker kurulumuyla ilgili sorunları ise ana projeye değil, bu depoya yazın.
+
 ## Gereksinimler
 
 - x86-64 Linux sunucu, Docker Engine ve Compose 2.24 veya yenisi. Docker Desktop ve rootless Docker desteklenmez.
@@ -19,8 +25,6 @@ sudo git clone https://github.com/onurbaser/GIB-framework-docker.git /opt/GIB-fr
 cd /opt/GIB-framework-docker
 sudo ./gib.sh kur
 ```
-
-Depo gizliyse GitHub sunucudan giriş ister. Bunun için sunucuya bir [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) ekleyin ve depoyu SSH adresiyle alın.
 
 Betik panelin alan adını ve panele girecek IP adresini sorar, imajları derler (ilk seferde 5-15 dakika), sonunda adresi ve **kurulum anahtarını** yazar. Adresi tarayıcıda açıp formu doldurun: firma, platform yöneticisi, firma sahibi. Form bir kez çalışır, sonra kapanır.
 
@@ -85,7 +89,7 @@ Yeni imajları hazırlar, yedek alır, veritabanını yükseltir. Uygulama bu s�
 
 Geri dönmek için depoda eski sürüme geçin (`sudo git checkout`) ve güncellemeden hemen önce alınan yedeği geri yükleyin.
 
-**GIB Framework'ün yeni sürümüne geçmek** (depoyu yöneten için): `Dockerfile` içindeki `GIB_COMMIT` değerini yeni sürüm etiketinin commit değeriyle değiştirin ve önce `demo` ile deneyin. Bir yama yeni sürüme uymazsa derleme `patch does not apply` hatasıyla durur; o yamanın güncellenmesi gerekir.
+Ana proje yeni sürüm yayımladıkça bu depo da denenip güncellenir. Depoyu yöneten için adımlar [CLAUDE.md](CLAUDE.md) dosyasında.
 
 ## Mali mühür
 
@@ -147,4 +151,4 @@ Ayrıca uygulama SQL Server'a yönetici olarak değil kısıtlı bir hesapla ba�
 
 ## Lisans
 
-GIB Framework gibi [GPL-3.0](LICENSE). Derleme sırasında indirilen SQL Server Express, Google Chrome ve GİB şema paketleri kendi lisanslarına tabidir.
+GIB Framework'ün telif hakkı Hamza Deniz Yılmaz'a aittir. Bu depo da onun gibi [GPL-3.0](LICENSE) ile lisanslıdır. Derleme sırasında indirilen SQL Server Express, Google Chrome ve GİB şema paketleri kendi lisanslarına tabidir.
