@@ -18,7 +18,7 @@ Bugünkü hâliyle hayır. Paneli tanımak, denemek ve geliştirmek için kurun.
 | Konu | Durum |
 |---|---|
 | Alıcı kontrolü | Panel, alıcının e-Fatura kullanıcısı olup olmadığına GİB'in kayıtlı kullanıcı listesinden bakar. Liste dosyası (`EFatura:DirectoryPath`) en çok bir saatlik olmalıdır. Liste yoksa VKN'li veya TCKN'li alıcıya taslak bile açılmaz, yalnız nihai tüketiciye (`11111111111`) fatura hazırlanır. |
-| e-Fatura mükellefi | Panel GİB'in canlı e-Fatura portalına bağlanamaz, özel entegratörleri de desteklemez. Özel entegratörle çalışan mükellef GİB portalını ve doğrudan bağlantıyı zaten [kullanamaz](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-FaturaUygulamasiOzelEntegrasyonKilavuzu-v1.7.pdf). |
+| e-Fatura mükellefi | Panel GİB'in canlı e-Fatura portalına bağlanamaz, özel entegratörleri de desteklemez. Özel entegratörle çalışan mükellef GİB portalını ve doğrudan bağlantıyı zaten [kullanamaz](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-Fatura_Uygulamasi_Ozel_Entegrasyon_Kilavuzu_v1.14.pdf). |
 | GİB'e doğrudan bağlantı | Panelde var, gerçek GİB'le denenmedi. GİB'in izni gerekir ([VUK 509, V.1.3](https://cdn.gib.gov.tr/api/gibportal-file/file/getFile?objectKey=MEVZUAT_TEBLIGLER%2FUNIVERSAL%2F2026%2FMEVZUAT_TEBLIGLER_2026_VukTeb509_Guncel.pdf)). e-Arşiv için 7/24 çalışan sistem ve üç ISO belgesi istenir ([başvuru kılavuzu, 2.2](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-ArsivBasvuruKilavuzu.V.1.8.pdf)). |
 | e-Arşiv portalı | Panel belgeyi "5000/30000" türünde açar. GİB bu türü e-Fatura ve e-Arşiv uygulamalarına [kayıtlı olmayanlar](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-Arsiv_Fatura_5bin-30binTL_Fatura_Duzenleme_Kilavuzu.pdf) için sunar. |
 | Sunucunun yeri | e-Belgeler Türkiye'de saklanmak zorundadır, yurt dışında yalnız ikinci kopya tutulabilir ([VUK 509, VI](https://cdn.gib.gov.tr/api/gibportal-file/file/getFile?objectKey=MEVZUAT_TEBLIGLER%2FUNIVERSAL%2F2026%2FMEVZUAT_TEBLIGLER_2026_VukTeb509_Guncel.pdf)). |
@@ -139,6 +139,14 @@ sudo ./gib.sh guncelle
 ```
 
 Yeni imajları hazırlar, yedek alır, veritabanını yükseltir. Uygulama bu sırada kısa süre kapalı kalır. Bu depoda yenilik olmasa da ayda bir çalıştırın: SQL Server, .NET, Chrome ve Caddy'nin güvenlik güncellemeleri böyle gelir. Panelin kendi güncelleyicisi Windows içindir, burada kapalıdır.
+
+Bunu her ay kendiliğinden yapmak için `/etc/cron.d/gib-guncelle` dosyası:
+
+```
+30 1 1 * * root cd /opt/GIB-framework-docker && { git pull && ./gib.sh guncelle; } > /var/log/gib-guncelle.log 2>&1
+```
+
+Saat sunucunun saatidir ve gece yedeğinden uzak olmalıdır, iki işlem aynı anda çalışmaz. Güncelleme yarıda kalırsa nedeni `/var/log/gib-guncelle.log` dosyasındadır.
 
 Geri dönmek için depoda eski sürüme geçin (`sudo git checkout`) ve güncellemeden hemen önce alınan yedeği geri yükleyin.
 
