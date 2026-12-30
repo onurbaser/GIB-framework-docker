@@ -274,6 +274,8 @@ case "${1:-}" in
     ip-ekle)
         denetle
         [ $# -ge 2 ] || hata "Kullanım: sudo ./gib.sh ip-ekle 85.1.2.3"
+        # Deneme kurulumu açıksa adres onun listesine eklenir.
+        ! calisiyor gib-demo || demo_sec
         dc exec -T app ip-ekle "${@:2}"
         ;;
     demo)

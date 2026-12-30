@@ -58,6 +58,8 @@ COPY --chmod=755 docker/app-baslat.sh /usr/local/bin/app-baslat
 COPY --chmod=755 docker/ip-ekle.sh /usr/local/bin/ip-ekle
 COPY --chmod=755 docker/chrome-pdf.sh /usr/local/bin/chrome-pdf
 ENV HOME=/tmp GIB_PDF_BROWSER_PATH=/usr/local/bin/chrome-pdf
+# TKGM il ve ilçe servisini Aralık 2026'da yeniledi, ana projedeki eski adres yanıt vermiyor.
+ENV Locations__TkgmBaseUrl=https://cbsapi.tkgm.gov.tr/megsiswebapi.v8.1/api/idariYapi/
 USER $APP_UID
 WORKDIR /data
 ENTRYPOINT ["app-baslat"]

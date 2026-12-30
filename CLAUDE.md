@@ -20,6 +20,8 @@ Yeni etiket varsa ana projeyi ayrı bir klasöre klonla, `CHANGELOG.md` dosyası
 - **`appsettings.json`, `Program.cs`:** `compose*.yaml` ve `docker/*.sh` içinde kullanılan ayar adları (`IpAccess`, `ReverseProxy`, `Security`, `Install`, `Updates`, `Signing`, `Demo`).
 - **Yazılan klasörler:** Uygulama yalnız `/data`, `/yedek` ve `/tmp` içine yazabilir.
 - **Yalnız Windows'ta çalışan yeni kod:** `OperatingSystem.IsWindows`, DPAPI, `DllImport`, `\\` ile yazılmış yollar.
+- **TKGM adresi:** Ana proje `Services/Locations/Locations.cs` içindeki adresi yenilerse `Dockerfile` içindeki `Locations__TkgmBaseUrl` satırını kaldır.
+- **Gerçek fatura:** Özel entegratör desteği, canlı portal girişi veya e-Arşiv belge türü değiştiyse README'deki "Gerçek fatura kesilebilir mi?" tablosunu güncelle.
 - **Sürümler:** `global.json` (.NET), `ClientApp/package.json` (Node), `Scripts/Install-GibOfficialSchemas.ps1` parametreleri.
 
 ## Yeni sürüme geçiş

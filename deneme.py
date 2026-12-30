@@ -60,7 +60,7 @@ denetle("sistem hazır", api("GET", "system/readiness")["ready"])
 no = api("POST", "invoices", FATURA)["id"]
 for adim in ("submit", "approve", "sign", "transmit", "refresh-status"):
     son = api("POST", f"invoices/{no}/{adim}", {})
-denetle(f"fatura {son['documentNumber']} oluşturuldu, imzalandı, gönderildi", son["status"] == "Sent")
+denetle(f"fatura {son['documentNumber']} oluşturuldu, imzalandı, gönderildi", son["status"] in ("Sent", "Delivered"))
 denetle("XML imzalı", b"SignatureValue" in iste("GET", f"{adres}/v3/api/invoices/{no}/ubl"))
 pdf = iste("GET", f"{adres}/v3/api/invoices/{no}/pdf")
 denetle("PDF'i Chrome üretti", pdf.startswith(b"%PDF") and b"Skia/PDF" in pdf)

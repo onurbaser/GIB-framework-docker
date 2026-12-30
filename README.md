@@ -3,13 +3,25 @@
 [GIB Framework](https://github.com/hamzadenizyilmaz/GIB-Framework) e-Fatura / e-Arşiv panelini (v7.5.6) Linux sunucuda Docker ile çalıştırır. Proje Windows Server ve IIS için yazılmıştır. Buradaki kurulum onu dört küçük [yamayla](#yamalar) Linux'ta derler, yanına SQL Server Express'i ve HTTPS için Caddy'yi ekler.
 
 > [!CAUTION]
-> Resmî bir ürün değildir; ne GİB'le ne de projenin yazarıyla bağlantısı vardır. Yazar, bağımsız kontroller tamamlanmadan gerçek fatura kesilmemesi için [uyarıyor](https://github.com/hamzadenizyilmaz/GIB-Framework#readme). Bu Docker kurulumu da gerçek GİB bağlantısı, gerçek mali mühür ve gerçek HSM ile **denenmedi**. Ayrıntı: [Neler denendi](#neler-denendi)
+> Resmî bir ürün değildir; ne GİB'le ne de projenin yazarıyla bağlantısı vardır. **Bugünkü hâliyle gerçek fatura kesmeye hazır değildir**, nedenleri [aşağıda](#gerçek-fatura-kesilebilir-mi). Yazar da bağımsız kontroller tamamlanmadan gerçek fatura kesilmemesi için [uyarıyor](https://github.com/hamzadenizyilmaz/GIB-Framework#readme). Bu Docker kurulumu gerçek GİB bağlantısı, gerçek mali mühür ve gerçek HSM ile **denenmedi**. Ayrıntı: [Neler denendi](#neler-denendi)
 
 ## Teşekkür
 
 Bu depo, [Hamza Deniz Yılmaz](https://github.com/hamzadenizyilmaz)'ın geliştirdiği [GIB Framework](https://github.com/hamzadenizyilmaz/GIB-Framework) sayesinde var. Panel, API, veritabanı ve e-belge işlemlerinin tamamı o projenin emeğidir; buradaki katkı yalnız Docker kurulumu ve dört küçük yamadır. Bu kadar kapsamlı bir çalışmayı açık kaynak olarak paylaştığı için kendisine çok teşekkür ederiz.
 
 Projeyi beğendiyseniz yıldızınızı ve desteğinizi [ana depoya](https://github.com/hamzadenizyilmaz/GIB-Framework) verin. Docker kurulumuyla ilgili sorunları ise ana projeye değil, bu depoya yazın.
+
+## Gerçek fatura kesilebilir mi?
+
+Bugünkü hâliyle hayır. Paneli tanımak, denemek ve geliştirmek için kurun.
+
+| Konu | Durum |
+|---|---|
+| Alıcı kontrolü | Panel, alıcının e-Fatura kullanıcısı olup olmadığına GİB'in kayıtlı kullanıcı listesinden bakar. Liste dosyası (`EFatura:DirectoryPath`) en çok bir saatlik olmalıdır. Liste yoksa VKN'li veya TCKN'li alıcıya taslak bile açılmaz, yalnız nihai tüketiciye (`11111111111`) fatura hazırlanır. |
+| e-Fatura mükellefi | Panel GİB'in canlı e-Fatura portalına bağlanamaz, özel entegratörleri de desteklemez. Özel entegratörle çalışan mükellef GİB portalını ve doğrudan bağlantıyı zaten [kullanamaz](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-FaturaUygulamasiOzelEntegrasyonKilavuzu-v1.7.pdf). |
+| GİB'e doğrudan bağlantı | Panelde var, gerçek GİB'le denenmedi. GİB'in izni gerekir ([VUK 509, V.1.3](https://cdn.gib.gov.tr/api/gibportal-file/file/getFile?objectKey=MEVZUAT_TEBLIGLER%2FUNIVERSAL%2F2026%2FMEVZUAT_TEBLIGLER_2026_VukTeb509_Guncel.pdf)). e-Arşiv için 7/24 çalışan sistem ve üç ISO belgesi istenir ([başvuru kılavuzu, 2.2](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-ArsivBasvuruKilavuzu.V.1.8.pdf)). |
+| e-Arşiv portalı | Panel belgeyi "5000/30000" türünde açar. GİB bu türü e-Fatura ve e-Arşiv uygulamalarına [kayıtlı olmayanlar](https://ebelge.gib.gov.tr/dosyalar/kilavuzlar/e-Arsiv_Fatura_5bin-30binTL_Fatura_Duzenleme_Kilavuzu.pdf) için sunar. |
+| Sunucunun yeri | e-Belgeler Türkiye'de saklanmak zorundadır, yurt dışında yalnız ikinci kopya tutulabilir ([VUK 509, VI](https://cdn.gib.gov.tr/api/gibportal-file/file/getFile?objectKey=MEVZUAT_TEBLIGLER%2FUNIVERSAL%2F2026%2FMEVZUAT_TEBLIGLER_2026_VukTeb509_Guncel.pdf)). |
 
 ## Gereksinimler
 
@@ -49,7 +61,19 @@ GIB Framework varsayılan ayarıyla GİB'e belge göndermez (`Providers:PortalOn
 | | Force SSL, HTTP/2 Support | açık |
 | ⚙ (eski sürümlerde Advanced) | Custom Nginx Configuration | `set_real_ip_from 127.0.0.1;` |
 
-Son satırı atlamayın. Nginx Proxy Manager, yerel ağdan veya Cloudflare adreslerinden gelen isteğin kendi IP'sini bildirmesine izin verir. Bu satır olmadan o yoldan gelen biri kendini izinli adres gibi gösterebilir.
+Son satırı atlamayın. Nginx Proxy Manager, yerel ağdan veya Cloudflare adreslerinden gelen isteğin kendi IP'sini bildirmesine izin verir. Bu satır olmadan o yoldan gelen biri kendini izinli adres gibi gösterebilir. Satırın yeri SSL sekmesinin sağındaki ⚙'dir; *Custom Locations* içindeki kutuda etkisi olmaz.
+
+*Cache Assets* açık kalırsa panelin dosyaları izinli olmayanlara da verilir, onların aldığı 403 yanıtı da 30 dakika boyunca size gösterilebilir.
+
+Kaydı sunucuda şöyle denetleyin. `IZINLI_IP` yerine izin listenizdeki bir adresi, `SUNUCU_IP` yerine sunucunun yerel adresini yazın:
+
+```bash
+for ip in IZINLI_IP 192.0.2.1; do
+  curl -sk -o /dev/null -w "$ip: %{http_code}\n" -A Mozilla/5.0 -H "X-Real-IP: $ip" --resolve fatura.firma.com:443:SUNUCU_IP https://fatura.firma.com/app/
+done
+```
+
+İki satırda aynı kod çıkmalı. Biri 200, öteki 403 ise ⚙ satırı eksik veya yanlış yerdedir.
 
 **Başka bir web sunucusu** ziyaretçinin adresini `X-Forwarded-For`, protokolü `X-Forwarded-Proto` başlığıyla iletmelidir. Sunucu ayrı bir makinedeyse `.env` içindeki `VEKIL_ADRESI` bu makinenin yerel IP'si olmalı, `uygulama.env` dosyasında da `ReverseProxy__KnownProxies__0=WEB-SUNUCUSUNUN-IP'si` bulunmalıdır.
 
@@ -150,6 +174,9 @@ Değişiklikten sonra `sudo ./gib.sh kur` çalıştırın.
 | Nginx Proxy Manager 502 veriyor | `sudo docker compose ps` çıktısında `app` satırı `healthy` olmalı. Öyleyse yönlendirdiğiniz adresi `.env` içindeki `VEKIL_ADRESI` ile karşılaştırın. |
 | Sertifika alınamıyor | `sudo docker compose logs caddy`. A kaydı bu sunucuyu göstermeli, AAAA kaydı olmamalı, 80 ve 443 dışarıdan açık olmalı. |
 | Derleme GİB paketinin özeti yüzünden duruyor | GİB şema paketini yenilemiştir. İnceledikten sonra `.env` dosyasına `GIB_SEMA_ONAYI=1` yazın. |
+| "Güncel e-Fatura posta kutusu listesi doğrulanamadı" | GİB'in kayıtlı kullanıcı listesi yüklü değil: [Gerçek fatura kesilebilir mi?](#gerçek-fatura-kesilebilir-mi) |
+| İlçe listesi gelmiyor | TKGM servisini Aralık 2026'da yeniledi. Yeni adres bu depoda var: `sudo git pull`, sonra `sudo ./gib.sh guncelle`. |
+| Mahalle listesi boş | TKGM mahalleleri artık yalnız e-Devlet girişiyle veriyor. Mahalleyi elle yazın. |
 | Panelde sürüm 7.5.5 görünüyor | Doğru. v7.5.6 etiketindeki kod kendini 7.5.5 olarak tanıtıyor. |
 
 ## Yamalar
@@ -179,8 +206,9 @@ Ayrıca uygulama SQL Server'a yönetici olarak değil kısıtlı bir hesapla ba�
 - Yedek; aynı sunucuda, boş sunucuda ve veritabanı dosyası bozukken geri yükleme; disk doluyken yedek; panelin kendi yedeği
 - Güncelleme ve eski sürüme dönüş, SQL Server 2022 ve 2025, 2022'den 2025'e geçiş
 - Sertifikanın kendiliğinden alınması (Let's Encrypt yerine yerel bir ACME sunucusuyla)
+- İl ve ilçe listesinin TKGM'den gelmesi (30 Aralık 2026)
 
-**Denenmedi:** gerçek GİB bağlantısı, gerçek mali mühür ve HSM, USB kartla imza, gerçek alan adı ve Let's Encrypt, NAS bağlantısı, e-posta ve SMS, pazaryeri bağlantıları. Windows'taki bir kurulumdan taşıma da denenmedi; oradaki şifreli ayarlar Windows'a bağlı olduğu için panelde yeniden girilmeleri gerekir.
+**Denenmedi:** gerçek GİB bağlantısı, gerçek mali mühür ve HSM, USB kartla imza, Caddy ile gerçek alan adı ve Let's Encrypt, NAS bağlantısı, e-posta ve SMS, pazaryeri bağlantıları. Windows'taki bir kurulumdan taşıma da denenmedi; oradaki şifreli ayarlar Windows'a bağlı olduğu için panelde yeniden girilmeleri gerekir.
 
 ## Lisans
 
