@@ -57,6 +57,9 @@ services:
     init: true
     read_only: true
     cap_drop: [ALL]
+    # Chrome faturayı kendi korumalı alanında açar. Docker'ın varsayılan sistem çağrısı süzgeci buna izin vermez;
+    # bu dosya o süzgeç ve en üstüne eklenen iki kuraldır.
+    security_opt: ["no-new-privileges:true", "seccomp:docker/seccomp.json"]
     tmpfs: [/tmp]
     env_file:
       - path: uygulama.env

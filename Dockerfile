@@ -1,7 +1,7 @@
 # GIB Framework'ün kaynak kodu bu depoda değildir. Aşağıdaki commit derleme
 # sırasında indirilir, yamalar/ klasöründeki düzeltmeler uygulanır ve derlenir.
-# v7.5.6 (28.12.2026)
-ARG GIB_COMMIT=6a8616ba30fd51b4d4fbd57f5cdf3b4dff6e1e2b
+# v7.5.7 (01.01.2027)
+ARG GIB_COMMIT=07a772c700b79c94b9b1e80617e89103788e9482
 ARG MSSQL_SURUM=2022-latest
 
 FROM node:24-bookworm-slim AS node

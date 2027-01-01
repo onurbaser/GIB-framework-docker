@@ -1,0 +1,20 @@
+Platform yöneticisi iki adımlı doğrulamayı kurabilsin.
+
+v7.5.7 bu hesapta 2FA'yı zorunlu tutuyor. Kurulmadan önce menüdeki firma
+seçicisi firma listesini istiyor, sunucu isteği reddediyor, panel de bunun
+üzerine kendini baştan yüklüyor. Döngü hiç bitmediği için "Kurulumu başlat"
+düğmesi çıkmıyor. Yama, 2FA kurulana kadar seçiciyi göstermez.
+
+diff --git a/GIBFramework/ClientApp/src/components/Layout.jsx b/GIBFramework/ClientApp/src/components/Layout.jsx
+index 429f5d9..c97774f 100644
+--- a/GIBFramework/ClientApp/src/components/Layout.jsx
++++ b/GIBFramework/ClientApp/src/components/Layout.jsx
+@@ -518,7 +518,7 @@ function UserMenu() {
+           {session.tenant?.name && <div className="small">{session.tenant.name}</div>}
+           <div className="small text-body-secondary">{p.roles.map((r) => ROLE_LABELS[r] || r).join(', ')}</div>
+         </li>
+-        {session.hasRole('PlatformSuperAdmin') && <li className="px-3 py-2"><TenantSwitcher /></li>}
++        {session.hasRole('PlatformSuperAdmin') && !p.mfaRequired && <li className="px-3 py-2"><TenantSwitcher /></li>}
+         <li><hr className="dropdown-divider" /></li>
+         <li><Link className="dropdown-item" to="/settings/account" onClick={() => setOpen(false)}><i className="bi bi-person-gear me-2" />Hesabım ve güvenlik</Link></li>
+         <li><Link className="dropdown-item" to="/settings/appearance" onClick={() => setOpen(false)}><i className="bi bi-palette me-2" />Görünüm</Link></li>

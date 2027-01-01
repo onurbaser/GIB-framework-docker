@@ -278,6 +278,19 @@ case "${1:-}" in
         ! calisiyor gib-demo || demo_sec
         dc exec -T app ip-ekle "${@:2}"
         ;;
+    2fa-sifirla)
+        denetle
+        [[ ${2:-} =~ ^[A-Za-z0-9._-]{3,50}$ ]] || hata "Kullanım: sudo ./gib.sh 2fa-sifirla KULLANICI"
+        # Panelin "2FA sıfırla" düğmesinin yaptığı iş; kullanıcının açık oturumları da kapanır.
+        # Ondan farklı olarak yanlış kod denemelerinin yol açtığı 15 dakikalık kilidi de kaldırır.
+        # SystemContext olmadan satır güvenliği kullanıcıları sa hesabına da göstermez.
+        sql "SET NOCOUNT ON;
+             EXEC sys.sp_set_session_context N'SystemContext', 1;
+             UPDATE GIBFramework.dbo.Users SET TotpEnabled = 0, TotpSecretProtected = NULL, TotpLastStep = NULL,
+                 FailedLoginCount = 0, LockoutUntil = NULL, SecurityStamp = NEWID(), UpdatedAt = SYSDATETIMEOFFSET() WHERE UserCode = '${2,,}';
+             IF @@ROWCOUNT = 0 THROW 50000, N'${2,,} adında bir kullanıcı yok.', 1;"
+        bilgi "${2,,} 15 saniye sonra yalnız parolasıyla girebilir. Panel iki adımlı doğrulamayı yeniden kurmasını ister."
+        ;;
     demo)
         denetle
         ! calisiyor gib-framework || hata "Asıl kurulum aynı portları kullanıyor. Önce: sudo docker compose stop"
@@ -296,6 +309,7 @@ Kullanım: sudo ./gib.sh KOMUT
   yedekle           Veritabanını, verileri, ayarları ve anahtarları tek dosyaya yedekler.
   geri-yukle DOSYA  Yedeğe döner. Boş bir sunucuda kurulumu yedekten oluşturur.
   ip-ekle IP        Panele girebilecek adresi veya ağı ekler.
+  2fa-sifirla AD    Telefonunu kaybeden kullanıcının iki adımlı doğrulamasını kaldırır.
   demo, demo-sil    Örnek verilerle deneme kurulumunu açar, tümüyle siler.
 Durum: sudo docker compose ps      Günlük: sudo docker compose logs -f app
 EOF

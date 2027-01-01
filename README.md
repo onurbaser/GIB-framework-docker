@@ -1,13 +1,13 @@
 # GIB-framework-docker
 
-[GIB Framework](https://github.com/hamzadenizyilmaz/GIB-Framework) e-Fatura / e-Arşiv panelini (v7.5.6) Linux sunucuda Docker ile çalıştırır. Proje Windows Server ve IIS için yazılmıştır. Buradaki kurulum onu dört küçük [yamayla](#yamalar) Linux'ta derler, yanına SQL Server Express'i ve HTTPS için Caddy'yi ekler.
+[GIB Framework](https://github.com/hamzadenizyilmaz/GIB-Framework) e-Fatura / e-Arşiv panelini (v7.5.7) Linux sunucuda Docker ile çalıştırır. Proje Windows Server ve IIS için yazılmıştır. Buradaki kurulum onu beş küçük [yamayla](#yamalar) Linux'ta derler, yanına SQL Server Express'i ve HTTPS için Caddy'yi ekler.
 
 > [!CAUTION]
 > Resmî bir ürün değildir; ne GİB'le ne de projenin yazarıyla bağlantısı vardır. **Bugünkü hâliyle gerçek fatura kesmeye hazır değildir**, nedenleri [aşağıda](#gerçek-fatura-kesilebilir-mi). Yazar da bağımsız kontroller tamamlanmadan gerçek fatura kesilmemesi için [uyarıyor](https://github.com/hamzadenizyilmaz/GIB-Framework#readme). Bu Docker kurulumu gerçek GİB bağlantısı, gerçek mali mühür ve gerçek HSM ile **denenmedi**. Ayrıntı: [Neler denendi](#neler-denendi)
 
 ## Teşekkür
 
-Bu depo, [Hamza Deniz Yılmaz](https://github.com/hamzadenizyilmaz)'ın geliştirdiği [GIB Framework](https://github.com/hamzadenizyilmaz/GIB-Framework) sayesinde var. Panel, API, veritabanı ve e-belge işlemlerinin tamamı o projenin emeğidir; buradaki katkı yalnız Docker kurulumu ve dört küçük yamadır. Bu kadar kapsamlı bir çalışmayı açık kaynak olarak paylaştığı için kendisine çok teşekkür ederiz.
+Bu depo, [Hamza Deniz Yılmaz](https://github.com/hamzadenizyilmaz)'ın geliştirdiği [GIB Framework](https://github.com/hamzadenizyilmaz/GIB-Framework) sayesinde var. Panel, API, veritabanı ve e-belge işlemlerinin tamamı o projenin emeğidir; buradaki katkı yalnız Docker kurulumu ve beş küçük yamadır. Bu kadar kapsamlı bir çalışmayı açık kaynak olarak paylaştığı için kendisine çok teşekkür ederiz.
 
 Projeyi beğendiyseniz yıldızınızı ve desteğinizi [ana depoya](https://github.com/hamzadenizyilmaz/GIB-Framework) verin. Docker kurulumuyla ilgili sorunları ise ana projeye değil, bu depoya yazın.
 
@@ -40,7 +40,9 @@ sudo ./gib.sh kur
 
 Betik panelin alan adını ve panele girecek IP adresini sorar, imajları derler (ilk seferde 5-15 dakika), sonunda adresi ve **kurulum anahtarını** yazar. Yavaş diskte SQL Server'ın ilk açılışı da birkaç dakika sürer. Adresi tarayıcıda açıp formu doldurun: firma, platform yöneticisi, firma sahibi. Form bir kez çalışır, sonra kapanır.
 
-Önce yalnız bakmak isterseniz `sudo ./gib.sh demo` örnek firma ve sahte imzayla ayrı bir deneme kurulumu açar, `sudo ./gib.sh demo-sil` onu tümüyle siler.
+Platform yöneticisi ve firma sahibi ilk girişte iki adımlı doğrulamayı (2FA) kurmadan devam edemez. Telefonunuzda Google Authenticator gibi bir doğrulama uygulaması hazır olsun. Panelin yalnız bir kez gösterdiği 8 kurtarma kodunu da saklayın; telefona erişemezseniz onlarla girersiniz.
+
+Önce yalnız bakmak isterseniz `sudo ./gib.sh demo` örnek firma ve sahte imzayla, 2FA istemeyen ayrı bir deneme kurulumu açar, `sudo ./gib.sh demo-sil` onu tümüyle siler.
 
 Kurulum Microsoft SQL Server Express'i indirir ve lisans koşullarını sizin adınıza kabul eder (`ACCEPT_EULA`).
 
@@ -128,7 +130,7 @@ Yeni sunucuda önce `kur` çalıştırmayın; ayarlar da yedekten gelir. Alan ad
 //nas/yedek  /mnt/gib-yedek  cifs  credentials=/root/.nas,uid=1654,gid=1654,file_mode=0600,dir_mode=0700,_netdev,nofail  0  0
 ```
 
-**Panelin kendi yedeği** (Ayarlar > Sistem > Yedekleme & geri yükleme) için sağlayıcı olarak *Yerel Disk*, klasör olarak `/yedek` seçin; dosyalar `yedek/panel` klasörüne yazılır. Bu yedekte şifreleme anahtarları yoktur, `gib.sh yedekle` yerine geçmez. *NAS / SMB* seçeneği Linux'ta çalışmaz.
+**Panelin kendi yedeği** (Ayarlar > Sistem > Yedekleme & geri yükleme) için sağlayıcı olarak *Yerel Disk*, klasör olarak `/yedek` seçin; dosyalar `yedek/panel` klasörüne yazılır. Profile en az 12 karakterli bir yedek parolası verin ve parolayı sunucunun dışında saklayın, o olmadan yedek açılmaz. Bu yedekte şifreleme anahtarları yoktur, `gib.sh yedekle` yerine geçmez. *NAS / SMB* seçeneği Linux'ta çalışmaz.
 
 ## Güncelleme
 
@@ -150,11 +152,18 @@ Saat sunucunun saatidir ve gece yedeğinden uzak olmalıdır, iki işlem aynı a
 
 Geri dönmek için depoda eski sürüme geçin (`sudo git checkout`) ve güncellemeden hemen önce alınan yedeği geri yükleyin.
 
+**v7.5.7 dokuz güvenlik açığını kapatır** ([değişiklik günlüğü](https://github.com/hamzadenizyilmaz/GIB-Framework/blob/v7.5.7/CHANGELOG.md)), bu güncellemeyi geciktirmeyin. Ardından:
+
+- Platform yöneticisi ve firma sahibi ilk girişte [2FA kurar](#kurulum).
+- Panelin kendi yedeğini kullanıyorsanız profillere yedek parolası girin. Parolasız şifreli profiller artık yedek almaz.
+- Yedek, kullanıcı, API anahtarı ve sistem ayarı işlemleri, son 10 dakikada girilmediyse şifreyi yeniden sorar.
+- Webhook, WHMCS, WISECP veya WooCommerce'den gelen faturalar kendiliğinden resmîleşiyorsa firma sahibi hesabıyla entegrasyonun *Resmileştirme isteğini kabul et* ayarını ve otomatik onayı açın. Yoksa faturalar onay bekler.
+
 Ana proje yeni sürüm yayımladıkça bu depo da denenip güncellenir. Depoyu yöneten için adımlar [CLAUDE.md](CLAUDE.md) dosyasında.
 
 ## Mali mühür
 
-**USB kart** sunucuya değil, bir Windows bilgisayara takılır ve projenin masaüstü uygulamasıyla kullanılır: [e-imza kılavuzu](https://github.com/hamzadenizyilmaz/GIB-Framework/blob/v7.5.6/docs/e-imza.md).
+**USB kart** sunucuya değil, bir Windows bilgisayara takılır ve projenin masaüstü uygulamasıyla kullanılır: [e-imza kılavuzu](https://github.com/hamzadenizyilmaz/GIB-Framework/blob/v7.5.7/docs/e-imza.md).
 
 **HSM** için üreticinin Linux x64 PKCS#11 kitaplığını `hsm/` klasörüne, PIN'i `gizli/hsm_pin` dosyasına koyun. `.env` dosyasına şunları ekleyip `sudo ./gib.sh kur` çalıştırın. `COMPOSE_FILE` satırı zaten varsa yenisini yazmayın, sonuna `:compose.hsm.yaml` ekleyin.
 
@@ -169,7 +178,7 @@ Kitaplığın istediği ortam değişkenlerini `uygulama.env` dosyasına yazın.
 ## Ayarlar
 
 - `.env`: kurulumun ayarları. Açıklamalı liste [.env.example](.env.example) dosyasında.
-- `uygulama.env`: GIB Framework'ün kendi ayarları, her satırda bir `Bölüm__Ayar=değer`. Adlar projenin [kurulum kılavuzunda](https://github.com/hamzadenizyilmaz/GIB-Framework/blob/v7.5.6/install.md). Buraya yazılan değer paneldekinin yerine geçer.
+- `uygulama.env`: GIB Framework'ün kendi ayarları, her satırda bir `Bölüm__Ayar=değer`. Adlar projenin [kurulum kılavuzunda](https://github.com/hamzadenizyilmaz/GIB-Framework/blob/v7.5.7/install.md). Buraya yazılan değer paneldekinin yerine geçer.
 - `gizli/`: kurulumun ürettiği parolalar ve anahtarlar. Silinirse veriler okunamaz.
 
 Değişiklikten sonra `sudo ./gib.sh kur` çalıştırın.
@@ -185,7 +194,9 @@ Değişiklikten sonra `sudo ./gib.sh kur` çalıştırın.
 | "Güncel e-Fatura posta kutusu listesi doğrulanamadı" | GİB'in kayıtlı kullanıcı listesi yüklü değil: [Gerçek fatura kesilebilir mi?](#gerçek-fatura-kesilebilir-mi) |
 | İlçe listesi gelmiyor | TKGM servisini Aralık 2026'da yeniledi. Yeni adres bu depoda var: `sudo git pull`, sonra `sudo ./gib.sh guncelle`. |
 | Mahalle listesi boş | TKGM mahalleleri artık yalnız e-Devlet girişiyle veriyor. Mahalleyi elle yazın. |
-| Panelde sürüm 7.5.5 görünüyor | Doğru. v7.5.6 etiketindeki kod kendini 7.5.5 olarak tanıtıyor. |
+| Doğrulama kodu kabul edilmiyor | Kod saate bağlıdır: `timedatectl` çıktısında `System clock synchronized: yes` yazmalı, telefonun saati de otomatik ayarlanmalı. Her kod bir kez geçer, sıradakini bekleyin. Beş yanlış denemeden sonra hesap 15 dakika kilitlenir. |
+| Telefon ve kurtarma kodları kayboldu | `sudo ./gib.sh 2fa-sifirla KULLANICI`. Kullanıcı parolasıyla girer ve 2FA'yı yeniden kurar. |
+| Günlükte "Chrome'un korumalı alanına izin vermiyor" yazıyor | Sunucunun çekirdek veya AppArmor ayarı engelliyor. PDF'ler yine hazırlanır, yalnız Chrome'un kendi koruması kapalı kalır. |
 
 ## Yamalar
 
@@ -197,27 +208,35 @@ Kod bu depoda durmaz; derleme sırasında projenin kendi deposundan, sabit bir c
 | `02-gib-sema-betigi` | Resmî GİB şemalarını indiren betik Linux klasör yollarında duruyor. |
 | `03-smb-yedek-uyarisi` | Linux'ta NAS / SMB yedeği hiçbir yere gitmeden "başarılı" görünüyor. Yama açık bir hata verdirir. |
 | `04-anahtar-sifreleme` | Paneldeki parolaları koruyan anahtarlar Linux'ta şifresiz saklanıyor. Yama onları bir sertifikayla şifreler. |
+| `05-yonetici-2fa` | Platform yöneticisi 2FA'yı kuramıyor: sayfa durmadan kendini yenilediği için kurulum düğmesi çıkmıyor. |
 
-Ayrıca uygulama SQL Server'a yönetici olarak değil kısıtlı bir hesapla bağlanır: tablo silemez, fatura ve denetim kayıtlarını koruyan kuralları kapatamaz. (Fatura durum geçmişi tablosu bunun dışındadır; panelin geri yükleme özelliği orada daha geniş yetki ister.) Konteyneri salt okunurdur ve ek yetkisi yoktur.
+Ayrıca uygulama SQL Server'a yönetici olarak değil kısıtlı bir hesapla bağlanır: tablo silemez, fatura ve denetim kayıtlarını koruyan kuralları kapatamaz. (Fatura durum geçmişi tablosu bunun dışındadır; panelin geri yükleme özelliği orada daha geniş yetki ister.) Konteyneri salt okunurdur ve ek yetkisi yoktur. Chrome faturayı kendi korumalı alanında açar; `docker/seccomp.json` bunun için Docker'ın sistem çağrısı süzgecine iki izin ekler.
 
 ## Neler denendi
 
-28 Aralık 2026'da Ubuntu 24.04 üzerinde, Docker 29 ve Compose 5 ile:
+Hepsi Ubuntu 24.04 üzerinde, Docker 29 ve Compose 5 ile.
 
-- Sıfırdan kurulum, tarayıcıdaki ilk kurulum formu, Docker'ın yeniden başlaması
-- Nginx Proxy Manager 2.17'nin arkasında kurulum, güncelleme ve geri yükleme; kurulu paneli onun arkasına alma, geri çıkarma
-- Yavaş diskte kurulum (saniyede 60 işlem, 6 MB), SQL Server'ın ilk açılışının yarıda kesilmesi
-- En eski desteklenen Compose 2.24 ile kurulum, yedek ve güncelleme
-- İzin listesi: yabancı adres, sahte `X-Forwarded-For` ve `X-Real-IP`, panelden ve komutla değişiklik
+**v7.5.7, 1 Ocak 2027:**
+
+- Sıfırdan kurulum, tarayıcıdaki ilk kurulum formu, 2FA kurulumu, kurtarma kodu ve `2fa-sifirla`
+- Nginx Proxy Manager 2.17'nin arkasında v7.5.6'dan güncelleme, eski sürüme dönüş ve yeniden güncelleme (sonuncusu en eski desteklenen Compose 2.24 ile)
+- İzin listesi: yabancı adres, sahte `X-Forwarded-For` ve `X-Real-IP`, `ip-ekle`
+- PDF'in Chrome'un korumalı alanında hazırlanması, bu alana izin verilmeyen sunucuda da gelmesi
+- Yedek ve boş sunucuda geri yükleme, panelin kendi yedeği ve geri yüklemesi
 - Deneme kipinde fatura: oluşturma, onay, imza, (sahte) gönderim, PDF, müşteri bağlantısı
 - Yazılım HSM'i (SoftHSM) ile fatura imzası
-- Yedek; aynı sunucuda, boş sunucuda ve veritabanı dosyası bozukken geri yükleme; disk doluyken yedek; panelin kendi yedeği
-- Güncelleme ve eski sürüme dönüş, SQL Server 2022 ve 2025, 2022'den 2025'e geçiş
+
+**v7.5.6, 28-30 Aralık 2026** (v7.5.7 ile yeniden denenmedi):
+
+- Docker'ın yeniden başlaması; yavaş diskte kurulum (saniyede 60 işlem, 6 MB), SQL Server'ın ilk açılışının yarıda kesilmesi
+- Kurulu paneli Nginx Proxy Manager'ın arkasına alma, geri çıkarma
+- Veritabanı dosyası bozukken geri yükleme, disk doluyken yedek
+- SQL Server 2022 ve 2025, 2022'den 2025'e geçiş
 - Sertifikanın kendiliğinden alınması (Let's Encrypt yerine yerel bir ACME sunucusuyla)
-- İl ve ilçe listesinin TKGM'den gelmesi (30 Aralık 2026)
+- İl ve ilçe listesinin TKGM'den gelmesi
 
 **Denenmedi:** gerçek GİB bağlantısı, gerçek mali mühür ve HSM, USB kartla imza, Caddy ile gerçek alan adı ve Let's Encrypt, NAS bağlantısı, e-posta ve SMS, pazaryeri bağlantıları. Windows'taki bir kurulumdan taşıma da denenmedi; oradaki şifreli ayarlar Windows'a bağlı olduğu için panelde yeniden girilmeleri gerekir.
 
 ## Lisans
 
-GIB Framework'ün telif hakkı Hamza Deniz Yılmaz'a aittir. Bu depo da onun gibi [GPL-3.0](LICENSE) ile lisanslıdır. Derleme sırasında indirilen SQL Server Express, Google Chrome ve GİB şema paketleri kendi lisanslarına tabidir.
+GIB Framework'ün telif hakkı Hamza Deniz Yılmaz'a aittir. Bu depo da onun gibi [GPL-3.0](LICENSE) ile lisanslıdır. Derleme sırasında indirilen SQL Server Express, Google Chrome ve GİB şema paketleri kendi lisanslarına tabidir. `docker/seccomp.json`, Docker'ın [varsayılan süzgecinden](https://github.com/moby/profiles/blob/8c7b0d245fcc96dcb12ded02e1c2a976933cda90/seccomp/default.json) türetilmiştir ([Apache-2.0](docker/seccomp.LICENSE)).

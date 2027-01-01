@@ -27,6 +27,13 @@ if [ -f /run/secrets/hsm_pin ]; then
     export GIB_HSM_PIN
 fi
 
+# Chrome korumalı alanı için çekirdekten ayrı bir kullanıcı alanı ister. Sunucu bunu kapatmışsa Chrome hiç açılmaz;
+# faturalar PDF'siz kalmasın diye korumalı alan kapatılır.
+if ! unshare -Urpnf chroot / true 2> /dev/null; then
+    echo "UYARI: Bu sunucu Chrome'un korumalı alanına izin vermiyor. PDF'ler korumalı alan olmadan hazırlanacak." >&2
+    export PdfRenderer__DisableSandbox=true
+fi
+
 # Chrome 300 MB'tır. Sunucu yeni açıldığında yavaş diskten okunması, uygulamanın PDF için tanıdığı 18 saniyeyi
 # aşar. Uygulama açıldıktan sonra arka planda okunup belleğe alınır, ilk PDF beklemez.
 (sleep 60; cat /opt/google/chrome/* > /dev/null 2>&1) &
